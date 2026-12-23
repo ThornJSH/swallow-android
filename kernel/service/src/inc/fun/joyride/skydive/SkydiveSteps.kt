@@ -73,20 +73,36 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
     }
 
     /** A place that the user could press. `node` has the same edges. `careful` marks what sends, pays, deletes or agrees. */
-    class Place(val place: Rect, val careful: Boolean, val node: AccessibilityNodeInfo?, val print: Int)
+    class Place(val place: Rect, val careful: Boolean, val node: AccessibilityNodeInfo?, val print: Int, val words: String?)
+    /** The words that the user can read on a button. Null for a picture, a name that only a screen reader hears, or many texts. */
+    private fun readable(node: AccessibilityNodeInfo): String? {
+        val texts = mutableListOf<String>()
+        var budget = 30
+        fun collect(node: AccessibilityNodeInfo) {
+            if (budget-- <= 0 || texts.size > 1) return
+            if (node.isPassword || node.isEditable) { budget = 0; texts.clear(); return }
+            node.text?.toString()?.trim()?.takeIf { text -> text.any(Char::isLetter) }?.let(texts::add)
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::collect)
+        }
+        collect(node)
+        return texts.singleOrNull()?.takeIf { it.length <= 20 && PrivateWords.typed(it) == null }
+    }
 
     /** Looks for a place by its words or its position and touches nothing. */
     fun find(p: JSONObject, done: (JSONObject, Place?) -> Unit) {
         val mine = ++turn
         before = null
         fun answer(code: String, more: JSONObject.() -> Unit = {}) = done(JSONObject().put("code", code).apply(more), null)
-        if (p.has("text")) return Look(mine, p, false, SOON_MS, ::answer) { words, index ->
+        if (p.has("text")) return Look(mine, p, false, POINT_MS, ::answer) { words, index ->
             val spot = words.spots[index]
             inspect(mine, spot, ::answer) { _, risky ->
                 val node = spot.button?.takeIf { spot.pressable } ?: spot.node
                 val box = Rect().also(node::getBoundsInScreen)
                 if (!box.intersect(phone.screen)) answer("offscreen")
-                else done(JSONObject(), Place(box, risky != null, node, words.print))
+                else reader.execute {
+                    val text = runCatching { readable(node) }.getOrNull()
+                    main.post { if (mine != turn) answer("stopped") else done(JSONObject(), Place(box, risky != null, node, words.print, text)) }
+                }
             }
         }.start()
         val screen = Rect(phone.screen)
@@ -103,13 +119,14 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
                 val label = node?.let(RiskGuard::label).orEmpty()
                 val careful = RiskGuard.risky(label) || at != null && RiskGuard.agrees(label) && RiskGuard.warns(ax.windows, at.window)
                 val print = read(target, screen)?.print ?: 0
+                val text = node?.let { runCatching { readable(it) }.getOrNull() }
                 main.post {
                     if (mine != turn) return@post answer("stopped")
                     val box = if (node != null) Rect().also(node::getBoundsInScreen) else {
                         val half = screen.width() / 14
                         Rect(x - half, y - half, x + half, y + half)
                     }
-                    if (!box.intersect(screen)) answer("offscreen") else done(JSONObject(), Place(box, careful, node, print))
+                    if (!box.intersect(screen)) answer("offscreen") else done(JSONObject(), Place(box, careful, node, print, text))
                 }
             }
         }
@@ -216,9 +233,12 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
                 is LabelMatch.Found.Offscreen -> "offscreen"
                 is LabelMatch.Found.One, is LabelMatch.Found.Several -> "changed"
                 else -> if (page == null) "changed" else "not_found"
-            }) {}
+            }) { if (page != null && match is LabelMatch.Found.Nothing) put("words", JSONArray(there(page))) }
             main.postDelayed(::next, POLL_MS)
         }
+        /** What can be pressed on the page now, from the top. The model sees the same page in its picture. */
+        private fun there(page: ScreenWords) = page.spots.filter { it.visible && it.pressable && it.label.length <= 30 }
+            .map { said(it.label) }.distinct().take(30)
         private fun list(page: ScreenWords, match: LabelMatch.Found.Several) = JSONArray().also { list ->
             match.indexes.take(8).forEachIndexed { i, at ->
                 val spot = page.spots[at]
@@ -330,6 +350,8 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
         const val NOW_MS = 1200L
         const val STILL_MS = 2500L
         const val SOON_MS = 5000L
+        /** A learner waits for the answer, so a word that is not there is given up sooner. */
+        const val POINT_MS = 3000L
         const val LOAD_MS = 8000L
         const val OPEN_MS = 5000L
         const val SELECT_MS = 250L

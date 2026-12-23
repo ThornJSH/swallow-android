@@ -227,9 +227,16 @@ class SkydiveForeground : android.app.Service() {
                 .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars()).bottom
             controls?.mark(mark, if (keyboard != null && !box.isEmpty) box.top else screen.height() - bar)
         }
+        override fun say(words: String) = getString(R.string.teach_here, words)
         override fun nudge() { controls?.nudge() }
-        override fun report(deed: LessonWatch.Deed) {
+        override fun report(deed: LessonWatch.Deed, loose: Boolean) {
             if (deed == LessonWatch.Deed.PRESSED || deed == LessonWatch.Deed.SCROLLED) cue("done")
+            // The next place takes the assistant a few seconds. Silence would look like the end of the lesson.
+            when (deed) {
+                LessonWatch.Deed.BESIDE -> Unit
+                LessonWatch.Deed.OTHER -> controls?.announce(getString(R.string.teach_other))
+                else -> if (!loose) controls?.waiting(getString(R.string.teach_next))
+            }
             peer?.lesson(deed.name.lowercase())
         }
     }
@@ -238,6 +245,7 @@ class SkydiveForeground : android.app.Service() {
         val board = lesson ?: SkydiveLesson(ax, main, hands(), Classroom()).also { lesson = it }
         when (name) {
             "teach_point" -> board.show(params) { if (active === this) done(it) }
+            "teach_await" -> board.await(done)
             else -> { board.nudge(); done(JSONObject().put("code", "ok")) }
         }
     }

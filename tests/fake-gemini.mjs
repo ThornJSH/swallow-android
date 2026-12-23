@@ -174,11 +174,15 @@ createServer((request, response) => {
     note('refused-all');
     const lessons = {add:{text:'추가', which:1, instruction:'왼쪽 추가를 눌러 보세요'}, next:{text:'다음'}, send:{text:'전송', instruction:'다 됐으면 전송을 눌러 보세요'},
       field:{text:'메시지', instruction:'메시지 칸을 눌러 보세요'}, 'send-typed':{text:'전송'}, mute:{text:'말없는 단추'}, swipe:{gesture:'swipe_up', instruction:'화면을 밀어 올려 보세요'},
-      spot:{x:500, y:600}, two:{text:'추가'}, gone:{text:'없는 글자'}, away:{text:'추가', which:2}, icon:{text:'YouTube', instruction:'YouTube 그림을 눌러 보세요'}};
+      spot:{x:500, y:600}, two:{text:'추가'}, gone:{text:'앨범'}, wrong:{x:143, y:244, instruction:'앨범을 눌러 보세요'}, away:{text:'추가', which:2}, icon:{text:'YouTube', instruction:'YouTube 그림을 눌러 보세요'}};
     for (const name of (process.env.LESSONS ?? '').split(' ')) {
       await turn();
       said('네');
-      await ask('point_to', {instruction:'여기를 눌러 보세요', ...lessons[name]});
+      if (name === 'spoken') {
+        // Like the real model did: it tells the step and marks nothing.
+        send({serverContent:{outputTranscription:{text:'이제 다음을 눌러 보세요.'}}});
+        send({serverContent:{turnComplete:true}});
+      } else await ask('point_to', {instruction:'여기를 눌러 보세요', ...lessons[name]});
       note('shown', name);
     }
     await turn();

@@ -352,14 +352,21 @@ class MainActivity : ComponentActivity() {
         val log = ActionLog(this)
         val time = java.text.SimpleDateFormat("M/d HH:mm:ss", resources.configuration.locales[0])
         val lines = log.read().map { getString(R.string.log_line, time.format(java.util.Date(it.time)),
-            LogWords.name(it.name)?.let(::getString) ?: it.name, LogWords.result(it.name, it.code, ::getString)) }
+            LogWords.name(it.name)?.let(::getString) ?: it.name, LogWords.result(it.name, it.code, ::getString)) +
+            if (it.ms < 1000 || it.name.startsWith("session_")) "" else getString(R.string.log_took, it.ms / 1000f) }
         val text = if (lines.isEmpty()) getString(R.string.log_empty) else lines.joinToString("\n")
-        dialog = AlertDialog.Builder(this).setTitle(R.string.log_title).setMessage(getString(R.string.log_note) + "\n" +
-                getString(R.string.log_phone, packageManager.getPackageInfo(packageName, 0).versionName, android.os.Build.MODEL, android.os.Build.VERSION.RELEASE) + "\n\n" + text)
+        val phone = getString(R.string.log_phone, packageManager.getPackageInfo(packageName, 0).versionName, android.os.Build.MODEL, android.os.Build.VERSION.RELEASE)
+        dialog = AlertDialog.Builder(this).setTitle(R.string.log_title).setMessage(getString(R.string.log_note) + "\n" + phone + "\n\n" + text)
             .setPositiveButton(android.R.string.ok, null)
-            .apply { if (lines.isNotEmpty()) setNeutralButton(R.string.log_clear) { _, _ ->
-                log.clear()
-                Toast.makeText(this@MainActivity, R.string.log_cleared, Toast.LENGTH_SHORT).show()
+            .apply { if (lines.isNotEmpty()) {
+                // Nothing but what the page shows. ActionLog holds only fixed words, so no text of another app can be in it.
+                // Android itself shows that something was copied.
+                setNegativeButton(R.string.log_copy) { _, _ -> getSystemService(android.content.ClipboardManager::class.java)!!
+                    .setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.log_title), phone + "\n\n" + text)) }
+                setNeutralButton(R.string.log_clear) { _, _ ->
+                    log.clear()
+                    Toast.makeText(this@MainActivity, R.string.log_cleared, Toast.LENGTH_SHORT).show()
+                }
             } }.show()
     }
 

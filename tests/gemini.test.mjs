@@ -1104,3 +1104,102 @@ test('a page that hides itself is told in the same words as before, and a lesson
   }
   assert.equal(told(p).length, 1);
 });
+
+// What went wrong when a user learned to send a photo in 0.7.0.
+const speak = async (p, text) => {
+  await p.session.receive({serverContent:{sound:true, outputTranscription:{text}}});
+  await p.session.receive({serverContent:{generationComplete:true}});
+  await p.session.receive({serverContent:{turnComplete:true}});
+};
+const awaits = p => p.directs.filter(d => d[0] === 'teach_await').length;
+
+test('a step that is only spoken goes on too: the model is asked for the place once, and a press is heard anyway', async () => {
+  const p = await learner();
+  await p.begin();
+  await speak(p, '아래쪽 더하기 그림을 눌러 보세요.');
+  assert.equal(awaits(p), 1);
+  assert.match(told(p)[0], /짚어 둔 자리가 없습니다[\s\S]*point_to/);
+  await speak(p, '더하기 그림을 눌러 보세요.');
+  assert.equal(told(p).length, 1, 'asked once');
+  // Nothing is marked, but the user pressed what was said.
+  await p.session.did('changed');
+  assert.equal(told(p).length, 2);
+  assert.match(told(p)[1], /화면이 바뀌었습니다[\s\S]*다음 한 곳을 point_to/);
+  assert.deepEqual(p.logged.at(-1), ['user_touch', 'moved', 0]);
+  await p.session.did('changed');
+  assert.equal(told(p).length, 2, 'told once, until the model speaks again');
+  await speak(p, '좋아요. 이제 사진을 눌러 보세요.');
+  assert.equal(awaits(p), 2);
+  assert.equal(told(p).length, 3);
+});
+
+test('after a right press a model that only praises is asked for the next place', async () => {
+  const p = await learner();
+  await p.begin();
+  await p.tool({id:'a', name:'point_to', args:{instruction:'눌러 보세요', text:'채팅'}});
+  await until(() => p.answers().length === 1);
+  await speak(p, '채팅을 눌러 보세요.');
+  assert.equal(told(p).length, 0, 'the place is marked already');
+  await p.session.did('pressed');
+  assert.match(told(p)[0], /맞게 눌렀습니다[\s\S]*다음 한 곳을 바로 point_to/);
+  await speak(p, '좋아요, 잘하셨어요!');
+  assert.match(told(p)[1], /짚어 둔 자리가 없습니다/);
+  await p.tool({id:'b', name:'task_done'});
+  await until(() => p.answers().length === 2);
+  await speak(p, '네.');
+  assert.equal(told(p).length, 2);
+});
+
+test('a question, a pause, a private page and the other mode are left alone', async () => {
+  const p = await learner();
+  await p.begin();
+  await speak(p, '누구에게 보내는 방법을 눌러 볼까요?');
+  await speak(p, '안녕하세요. 천천히 하셔도 돼요.');
+  assert.equal(told(p).length, 0);
+  p.session.hold({on:true, pause:true});
+  await speak(p, '여기를 눌러 보세요.');
+  p.session.hold({});
+  p.session.shut(true);
+  await speak(p, '여기를 눌러 보세요.');
+  p.session.shut(false);
+  assert.equal(told(p).length, 0);
+  const helper = await phone({direct:() => ({code:'ok'})});
+  await helper.begin();
+  await speak(helper, '여기를 눌러 드릴게요.');
+  assert.deepEqual([told(helper), helper.directs], [[], []]);
+});
+
+test('a word that is not on the screen is not taught, and the model gets the words that are', async () => {
+  const p = await learner({direct:(name, args) => name !== 'teach_point' ? {code:'ok'}
+    : args.text === '앨범' ? {code:'not_found', words:['사진','카메라','파일']} : {code:'ok', words:'사진'}});
+  await p.begin();
+  await p.tool({id:'a', name:'point_to', args:{instruction:'앨범을 눌러 보세요', text:'앨범'}});
+  await until(() => p.answers().length === 1);
+  const {error, words} = p.answers()[0][0].response;
+  assert.match(error, /Nothing is marked[\s\S]*Do not tell the user to press it/);
+  assert.deepEqual(words, ['사진','카메라','파일']);
+  assert.ok(!JSON.stringify(p.logged).includes('사진'));
+  // Even then a press goes on, and the model is reminded.
+  await speak(p, '앨범을 눌러 보세요.');
+  assert.match(told(p)[0], /실제로 보이는 것/);
+  await p.tool({id:'b', name:'point_to', args:{instruction:'앨범을 눌러 보세요', x:200, y:800}});
+  await until(() => p.answers().length === 2);
+  assert.match(p.answers()[1][0].response.note, /The words on this place are "사진"/);
+  await p.tool({id:'c', name:'point_to', args:{instruction:'‘사진’을 눌러 보세요', text:'사진'}});
+  await until(() => p.answers().length === 3);
+  assert.doesNotMatch(p.answers()[2][0].response.note, /The words on this place/);
+});
+
+test('both modes ask who gets it before anything is sent, also when a chat is open already', async () => {
+  for (const teach of [true, false]) {
+    const p = await phone({model:{teach}});
+    await p.begin();
+    const rules = p.sent[0].setup.systemInstruction.parts[0].text;
+    assert.match(rules, /누구에게 하는지[^\n]*묻습니다[^\n]*대화방이 이미 열려 있어도[^\n]*화면 위쪽/, String(teach));
+  }
+  const p = await learner({direct:() => ({code:'ok', careful:true})});
+  await p.begin();
+  await p.tool({id:'a', name:'point_to', args:{instruction:'전송을 눌러 보세요', text:'전송'}});
+  await until(() => p.answers().length === 1);
+  assert.match(p.answers()[0][0].response.note, /say who: read the name at the top/);
+});

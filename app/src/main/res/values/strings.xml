@@ -141,6 +141,9 @@
     <string name="log_title">실행 기록</string>
     <string name="log_note">이 휴대폰에만 남아요. 화면 내용, 입력한 글자, 전화번호, API 키는 적지 않아요.</string>
     <string name="log_empty">아직 기록이 없어요.</string>
+    <string name="log_copy">복사하기</string>
+    <string name="log_took">" (%1$.1f초)"</string>
+    <string name="log_touch_changed">화면이 바뀜</string>
     <string name="log_clear">기록 지우기</string>
     <string name="log_cleared">기록을 지웠어요.</string>
     <string name="log_line">%1$s  %2$s: %3$s</string>
@@ -311,6 +314,9 @@
     <string name="menu_help">대신 눌러 주기로</string>
     <string name="menu_note_teach">배우기 모드 · 쓴 시간 %1$s</string>
     <string name="teach_on">배우기 모드예요. 제비는 짚어만 주고, 누르는 건 직접 하세요.</string>
+    <string name="teach_next">좋아요. 다음 화면을 보고 있어요…</string>
+    <string name="teach_other">괜찮아요. 화면을 보고 있어요…</string>
+    <string name="teach_here">여기를 눌러 보세요: “%1$s”</string>
     <string name="teach_off">이제 부탁하시면 제비가 대신 눌러요.</string>
     <string name="log_point_to">누를 곳 짚기</string>
     <string name="log_start_learning">배우기 모드 켜기</string>

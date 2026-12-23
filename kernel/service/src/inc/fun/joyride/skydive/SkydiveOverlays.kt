@@ -74,6 +74,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
      * keyboard or the buttons of the phone begin. */
     fun mark(mark: SkydiveLesson.Mark?, floor: Int) {
         val same = mark != null && ring.shows(mark.say)
+        waits = false
         ring.show(mark)
         if (mark == null) {
             pointer.sit(null)
@@ -117,7 +118,20 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
 
     fun dismissGreeting() = pointer.dismissGreeting()
 
-    fun announce(value: String) = banner.show(value).also { if (it) pointer.dismissGreeting() }
+    private var waits = false
+    private val calm = Runnable { if (waits) { waits = false; banner.standing = null } }
+    /** Stays until the assistant says or shows something, but not for long. A new page does not take it away. */
+    fun waiting(value: String) {
+        layer.removeCallbacks(calm)
+        waits = true
+        banner.standing = value
+        layer.postDelayed(calm, 10_000)
+    }
+    fun announce(value: String): Boolean {
+        calm.run()
+        return say(value)
+    }
+    private fun say(value: String) = banner.show(value).also { if (it) pointer.dismissGreeting() }
 
     fun draw(params: JSONObject, width: Int, height: Int): Boolean {
         if (!layer.isAttachedToWindow) return false

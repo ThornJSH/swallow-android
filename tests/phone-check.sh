@@ -316,9 +316,11 @@ PY
     told() { sleep "${1:-6}"; tail -n +$((SEEN + 1)) "$LOG" | grep -oE " text .*" | cut -c1-120; SEEN=$(wc -l < "$LOG"); }
     lesson() { SEEN=$(wc -l < "$LOG"); echo "== $1"; mark go > /dev/null; waitlog "shown $1" 25; sleep 1; pic "teach-$1" 0; tail -n +$((SEEN + 1)) "$LOG" | grep -oE "answer .*" | cut -c1-230; SEEN=$(wc -l < "$LOG"); }
     press() { adb shell input tap $1; }
-    export LESSONS="add next send field send-typed mute swipe spot two gone away icon"
+    export LESSONS="spoken wrong add next send field send-typed mute swipe spot two gone away icon"
     session new teach '<boolean name="teach" value="true"/>'; waitlog " ready" 60; page
     adb logcat -c; pic teach-0-cap 0; echo "== nothing gets through"; mark go; waitlog refused-all 40; grep -c "Learning mode is on" "$LOG"; adb logcat -d -s StepsPage | grep -c StepsPage:
+    echo "== only spoken, nothing marked"; lesson spoken; told 2; press "$NEXT"; told 8
+    lesson wrong; press "$ADD"; pic teach-waiting 0; told
     lesson add; press "$ADD"; told
     lesson next; press "$ADD2"; told; press "$NEXT"; told
     lesson send; mark waiting; press "1010 587"; sleep 4; press "1015 590"; told; sleep 24; told 0; mark waited; press "$SEND"; told
@@ -333,7 +335,8 @@ PY
     echo "== the user wants help again"; bird; pic teach-menu-help 0; entry 1 help; told 3; adb logcat -c; mark go; waitlog helped 30; adb logcat -d -s StepsPage | grep -o "StepsPage: .*"; pic teach-helped 0
     echo "== and learning again"; bird; entry 1 teach; told 3; adb logcat -c; mark go; waitlog scene-over 30; adb logcat -d -s StepsPage | grep -c "StepsPage: "
     bird; entry 0 end; sleep 3; kill $FAKE; adb shell run-as $P cat shared_prefs/account.xml | grep teach; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_
-    adb shell am start -W -n $A > /dev/null; sleep 4; pic teach-home 0; tap "대신 눌러 주기"; pic teach-home-help 2; adb shell run-as $P cat shared_prefs/account.xml | grep teach
+    adb shell am start -W -n $A > /dev/null; sleep 4; tap "더 보기"; sleep 2; tap "실행 기록"; pic log 2; tap "복사하기"; pic log-copied 1
+    adb shell am start -W -n $A > /dev/null; sleep 2; pic teach-home 0; tap "대신 눌러 주기"; pic teach-home-help 2; adb shell run-as $P cat shared_prefs/account.xml | grep teach
 fi
 if [ -d fake-new ] && [ "$1" = private ]; then
     adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

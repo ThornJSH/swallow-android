@@ -52,6 +52,17 @@ class LessonTest {
         assertNull(watch.pressed(true, 1300))
     }
 
+    @Test fun withoutAMarkOnlyAChangeOfThePageCounts() {
+        val watch = LessonWatch(false, free = true)
+        watch.touched(1000)
+        assertNull(watch.compared(false, 2200))
+        watch.touched(3000)
+        assertNull("nothing is marked, so nothing was missed", watch.compared(false, 4200))
+        assertEquals(CHANGED, watch.compared(true, 6200))
+        assertNull(watch.compared(true, 8000))
+        assertEquals(CHANGED, LessonWatch(false, free = true).left(50))
+    }
+
     @Test fun onlyAFingerMovesThePage() {
         val watch = LessonWatch(true)
         assertNull("a banner that moves by itself", watch.scrolled(1000))

@@ -80,5 +80,22 @@ class DirectTest {
         for (deed in LessonWatch.Deed.entries) assertNotNull(deed.name, LogWords.result("user_touch", deed.name.lowercase()))
         for (name in listOf("user_touch", "teach_on", "teach_off")) assertNotNull(name, LogWords.name(name))
         assertNotNull(LogWords.result("click", "teaching"))
+        // The user pressed, and the page changed. That is not "not pressed because the screen changed".
+        assertEquals(R.string.log_touch_changed, LogWords.result("user_touch", "changed"))
+        assertEquals(R.string.log_touch_changed, LogWords.result("user_touch", "moved"))
+        assertEquals(R.string.log_result_changed, LogWords.result("tap_text", "changed"))
+    }
+
+    @Test fun nothingButFixedWordsReachesTheLogThatIsCopied() {
+        val file = File.createTempFile("actions", ".log")
+        val log = ActionLog(file) { 1000L }
+        for (text in listOf("110-000-000000", "안녕하세요", "Kim", "a b", "key:AIza", "ok\nclick", "")) {
+            log.add(text, "ok")
+            log.add("click", text)
+        }
+        assertTrue(log.read().isEmpty())
+        log.add("click", "ok", 1200)
+        assertEquals(1, log.read().size)
+        file.delete()
     }
 }

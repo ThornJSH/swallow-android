@@ -3,7 +3,7 @@ package inc.`fun`.joyride
 /** The fixed words of ActionLog in the user's language. */
 internal object LogWords {
     fun name(name: String): Int? = names[name]
-    fun result(name: String, code: String): Int? = (if (name == "session_end") ends else results)[code]
+    fun result(name: String, code: String): Int? = if (name == "session_end") ends[code] else (if (name == "user_touch") touches[code] else null) ?: results[code]
     /** Several devices share one entry. */
     fun result(name: String, code: String, text: (Int) -> String) =
         code.split("_and_").joinToString(", ") { part -> result(name, part)?.let(text) ?: part }
@@ -114,6 +114,8 @@ internal object LogWords {
         "refused" to R.string.log_result_refused,
         "busy" to R.string.log_result_busy,
         "nothing" to R.string.log_result_nothing)
+    /** For a press of the user a change of the page is no failure. */
+    private val touches = mapOf("changed" to R.string.log_touch_changed, "moved" to R.string.log_touch_changed)
     private val ends = mapOf(
         "asked" to R.string.log_end_asked,
         "user" to R.string.log_end_user,

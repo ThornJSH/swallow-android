@@ -3,7 +3,7 @@
 // desktop wire commands that commands.mjs and android.mjs already validate.
 import {systemPrompt} from './prompt.mjs';
 import {BadCall, directAnswer, directArguments, directCommand, directCommands} from './direct.mjs';
-import {HESITATE_MS, TEACHING, deed, pointPlan, pointed, teachDeclarations, teachOff, teachOn, teachRules} from './teach.mjs';
+import {HESITATE_MS, TEACHING, asks, deed, orders, pointPlan, pointed, teachDeclarations, teachOff, teachOn, teachRules, unmarked} from './teach.mjs';
 import {haltWords, stepDeclarations, stepPlan, stepProblem, stepsAnswer} from './steps.mjs';
 
 const GRID = 1000;
@@ -11,6 +11,8 @@ const GRID = 1000;
 const SEEN_MS = 500;
 const SETTLE_MS = 600;
 const LAUNCH_SETTLE_MS = 1300;
+// A learner waits for the next place. If the page still moves, the words on it are waited for when it is marked.
+const TOUCH_SETTLE_MS = 800;
 const LOOK_TIMEOUT_MS = 4000;
 const HANDSHAKE_MS = 15000;
 const MAX_RECONNECTS = 4;
@@ -350,6 +352,9 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   // Learning mode. Android decides about it, this only follows. `taught` is what the instructions of this conversation say.
   let teach = Boolean(config.teach), taught = teach, asked = false;
   let lesson, hesitate;
+  // Without a mark a lesson goes on too. `loose`: a change of the page after a touch is told once. `owed`: the model
+  // has to show the next place. `chased`: it was reminded of that, and is not again until the user did something.
+  let loose = false, owed = false, chased = false, talked = false;
   const notes = [];
   const limits = requestLimits(kind => { limited(kind); cue('asking'); });
   let linkedAt = 0;
@@ -441,6 +446,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   function forgetLesson() {
     clearTimeout(hesitate);
     hesitate = lesson = undefined;
+    loose = owed = false;
   }
   /** A place is marked. If nothing happens for a while, it is explained once more, and only once. */
   function watch() {
@@ -457,18 +463,33 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   }
   /** What the user did where the place was marked. The new picture leaves before the words about it. */
   async function did(kind) {
-    if (ended || !lesson) return;
+    if (ended || !lesson && !loose) return;
     const mine = lesson;
+    if (!mine) kind = 'moved';
     limits.words();
     log('user_touch', kind, 0);
     if (kind === 'beside' || kind === 'other') mine.talk = now();
     else forgetLesson();
     if (kind === 'beside') return tell(deed(kind));
     frames.length = 0;
-    const shown = await look(LAUNCH_SETTLE_MS);
+    const shown = await look(TOUCH_SETTLE_MS);
     // Meanwhile the user may have gone on, or the model marked the next place.
     if (ended || lesson && lesson !== mine) return;
+    chased = false;
+    owed = !lesson && mine !== undefined;
     tell(deed(kind, shown ? '' : unseen()));
+  }
+  /** The model said its sentence. In learning mode a place should be marked now, or the user would wait for nothing. */
+  function follow(said) {
+    if (!teach || lesson || ended || held || hidden || quitting || !talked && !owed) return;
+    if (!loose) {
+      loose = true;
+      void direct('teach_await', {});
+    }
+    if (chased || asks(said) || !owed && !orders(said)) return;
+    chased = true;
+    owed = false;
+    tell(deed('unmarked'));
   }
   /** The user pressed "stop" in the menu. What the model asks for before they speak again is not done either. */
   function quit() {
@@ -607,18 +628,22 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   async function show(call) {
     const plan = pointPlan(call.args);
     forgetLesson();
-    const {code, places, careful} = await direct('teach_point', plan);
+    const {code, places, careful, words} = await direct('teach_point', plan);
     if (code !== 'ok') {
       const {code:kind, why} = hidden ? {code:'private', why:PRIVATE} : stepProblem(code);
-      return {error:'Nothing is marked. ' + why.replace('use click', 'give x and y instead of text'), code:kind, ...(places && {places})};
+      owed = kind !== 'private' && kind !== 'stopped' && teach;
+      return {error:'Nothing is marked. ' + why.replace('use click', 'give x and y instead of text') + (kind === 'not_found' ? unmarked(words) : ''), code:kind,
+        ...(places && {places}), ...(words?.length && {words})};
     }
     if (call.stopped || ended) return {error:'Stopped by the user.', code:'stopped'};
     lesson = {talk:now()};
     watch();
-    return pointed(careful);
+    chased = false;
+    return pointed({careful, words}, plan.say);
   }
 
   async function run(call, moved) {
+    if (call.name === 'task_done') owed = false;
     if (call.name === 'task_done') return {result:'ok', scheduling:'SILENT', finished:true};
     if (hidden && call.name !== 'end_session') return {error:PRIVATE, code:'private'};
     if (call.name === 'start_learning') {
@@ -759,17 +784,19 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (paused) sound = outputTranscription = undefined;
     if (interrupted) {
       caption = '';
+      talked = false;
       policy.reset();
       if (running) halt();
     }
     if (typeof inputTranscription?.text === 'string' && inputTranscription.text.trim()) {
       policy.heard(inputTranscription.text);
       if (lesson) lesson.talk = now();
-      quitting = false;
+      quitting = owed = chased = false;
       // The words can arrive in pieces.
       if (stepping && haltWords.test(stepping.heard += inputTranscription.text)) halt();
       if (/[\p{L}\p{N}]/u.test(inputTranscription.text.replace(/<[^>]*>/g, ''))) limits.words();
     }
+    talked ||= Boolean(sound || outputTranscription?.text);
     if (sound) policy.sound();
     if (typeof outputTranscription?.text === 'string') {
       if (outputTranscription.text) policy.sound();
@@ -783,7 +810,11 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (turnComplete) {
       quitting = false;
       caption = '';
-      if (!running && !queue.length) policy.settle(said);
+      if (!running && !queue.length) {
+        policy.settle(said);
+        follow(said);
+        talked = false;
+      }
     }
     return shown;
   }

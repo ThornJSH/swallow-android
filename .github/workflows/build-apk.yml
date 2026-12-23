@@ -43,3 +43,19 @@ jobs:
           cd out && git init -q -b locked-build && git add locked.bin
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Locked build from ${GITHUB_SHA::7}"
           git push -qf "$PUSH_TO" locked-build
+  # 잠근 파일은 저장소에 남기지 않습니다. 앱을 만들다가 실패해도 지웁니다.
+  clean:
+    needs: build
+    if: always() && inputs.lock_cert != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 15분 뒤 잠근 브랜치 지우기
+        env:
+          BRANCH: https://api.github.com/repos/${{ github.repository }}/git/refs/heads/locked-build
+          TOKEN: ${{ github.token }}
+        run: |
+          sleep 900
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $TOKEN" "$BRANCH"); echo "$code"
+          # 204는 지웠다는 뜻, 422는 이미 없다는 뜻입니다.
+          [ "$code" = 204 ] || [ "$code" = 422 ]

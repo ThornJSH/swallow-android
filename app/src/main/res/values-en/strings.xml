@@ -133,6 +133,9 @@
     <string name="log_title">Activity log</string>
     <string name="log_note">Kept on this phone only. It holds no screen contents, typed text, phone numbers or API key.</string>
     <string name="log_empty">Nothing yet.</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_took">" (%1$.1f s)"</string>
+    <string name="log_touch_changed">the page changed</string>
     <string name="log_clear">Clear log</string>
     <string name="log_cleared">Log cleared.</string>
     <string name="log_line">%1$s  %2$s: %3$s</string>
@@ -303,6 +306,9 @@
     <string name="menu_help">Do it for me</string>
     <string name="menu_note_teach">Learning mode · %1$s used</string>
     <string name="teach_on">Learning mode. The swallow only points. You do the pressing.</string>
+    <string name="teach_next">Good. Looking at the next page…</string>
+    <string name="teach_other">That\'s fine. Looking at the page…</string>
+    <string name="teach_here">Press here: “%1$s”</string>
     <string name="teach_off">Now the swallow presses for you when you ask.</string>
     <string name="log_point_to">Showed where to press</string>
     <string name="log_start_learning">Turn on learning mode</string>
