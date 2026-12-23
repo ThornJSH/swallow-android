@@ -1,0 +1,21 @@
+<resources>
+    <string name="galaxy_hint">설치된 앱 → %1$s\n막히면 제비로 돌아오세요.</string>
+    <string name="galaxy_help">제한 경고가 떴다면 앱 정보 → ⋮ → 제한된 설정 허용을 누르세요.\n그다음 접근성에서 설치된 앱 → %1$s을 열고 맨 위 스위치를 켜세요.</string>
+    <string name="galaxy_warning_only">막혔을 때만</string>
+    <string name="galaxy_retry">아래로 내려 설치된 앱에서 %1$s을 찾으세요. 맨 위 스위치를 켜고 안내를 확인하세요.</string>
+    <string name="galaxy_accessibility">접근성</string>
+    <string name="galaxy_installed_apps">설치된 앱</string>
+    <string name="galaxy_interaction">입력 및 동작</string>
+    <string name="galaxy_accessibility_shortcuts">접근성 바로가기</string>
+    <string name="galaxy_advanced">고급 설정</string>
+    <string name="galaxy_example_count">앱 1개</string>
+    <string name="galaxy_installed">설치됨</string>
+    <string name="galaxy_privacy">개인정보 보호</string>
+    <string name="galaxy_app_info">애플리케이션 정보</string>
+    <string name="galaxy_allow_restricted">제한된 설정 허용</string>
+    <string name="galaxy_off">사용 안 함</string>
+    <string name="galaxy_shortcut">%1$s 바로가기</string>
+    <string name="galaxy_notifications">알림</string>
+    <string name="galaxy_permissions">권한</string>
+    <string name="galaxy_about">접근성 정보</string>
+</resources>

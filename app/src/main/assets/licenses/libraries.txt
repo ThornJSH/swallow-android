@@ -1,0 +1,24 @@
+These libraries are included unchanged. All of them use the Apache License 2.0, whose full text is in "Apache License 2.0" (apache-2.0.txt).
+
+OkHttp 4.12.0 and Okio
+Copyright Square, Inc.
+https://github.com/square/okhttp
+
+quickjs-kt 1.0.3
+Copyright 2024 dokar3
+https://github.com/dokar3/quickjs-kt
+
+Kotlin standard library, kotlinx.coroutines 1.10.2 and kotlinx.atomicfu
+Copyright JetBrains s.r.o. and Kotlin contributors
+https://github.com/JetBrains/kotlin
+https://github.com/Kotlin/kotlinx.coroutines
+
+AndroidX: Activity 1.13.0, Core 1.18.0, Annotation, Arch Core, Compose Runtime Annotation, Interpolator, Lifecycle, Navigation Event, Profile Installer, SavedState, Startup, Tracing and VersionedParcelable
+Copyright The Android Open Source Project
+https://android.googlesource.com/platform/frameworks/support
+
+----------------------------------------
+
+Public Suffix List, a data file inside OkHttp (publicsuffixes.gz)
+Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/
+The list in its source form: https://publicsuffix.org/list/public_suffix_list.dat

@@ -1,0 +1,45 @@
+# 시험을 돌리고 앱이 만들어지는지 확인합니다. Actions 탭에서 저장소 주인이 직접 눌렀을 때만 돌아갑니다.
+# 이 저장소는 소스만 공개합니다. 설치 파일을 내놓지 않고, 서명 키도 없습니다.
+# Runs the tests and checks that the app builds. This repository publishes source only: no installer, no signing key.
+name: 빌드 확인
+on:
+  workflow_dispatch:
+    inputs:
+      lock_cert:
+        description: '비워 두세요. (저장소 주인용: 만든 파일을 잠글 인증서, base64)'
+        required: false
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: node --test tests/*.test.mjs
+      - run: sh ./gradlew testDebugUnitTest assembleDebug
+      # 인증서를 넣었을 때만. 짝이 되는 비밀 열쇠가 있는 사람만 풀 수 있는 파일로 잠가서 올립니다.
+      # Gradle은 이 컴퓨터에서 방금 만든 일회용 키로 서명합니다. zipalign이 파일을 다시 쓰면서 그 서명이 빠집니다.
+      - name: 잠근 파일 올리기 (저장소 주인용)
+        if: inputs.lock_cert != ''
+        env:
+          LOCK_CERT: ${{ inputs.lock_cert }}
+          PUSH_TO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/zipalign" -f -P 16 4 "$APK" /tmp/unsigned.apk
+          "$TOOLS/zipalign" -c -P 16 4 /tmp/unsigned.apk
+          if "$TOOLS/apksigner" verify /tmp/unsigned.apk; then echo "서명이 남아 있어서 멈춥니다."; exit 1; fi
+          "$TOOLS/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|uses-permission|native-code"
+          sha256sum /tmp/unsigned.apk
+          printf %s "$LOCK_CERT" | base64 -d > /tmp/lock.pem
+          mkdir out
+          openssl cms -encrypt -binary -aes-256-cbc -in /tmp/unsigned.apk -outform DER -out out/locked.bin /tmp/lock.pem
+          cd out && git init -q -b locked-build && git add locked.bin
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Locked build from ${GITHUB_SHA::7}"
+          git push -qf "$PUSH_TO" locked-build
