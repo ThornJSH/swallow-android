@@ -320,7 +320,7 @@ PY
     session new teach '<boolean name="teach" value="true"/>'; waitlog " ready" 60; page
     adb logcat -c; pic teach-0-cap 0; echo "== nothing gets through"; mark go; waitlog refused-all 40; grep -c "Learning mode is on" "$LOG"; adb logcat -d -s StepsPage | grep -c StepsPage:
     echo "== only spoken, nothing marked"; lesson spoken; told 2; press "$NEXT"; told 8
-    lesson wrong; press "$ADD"; pic teach-waiting 0; told
+    lesson wrong; press "$ADD"; pic teach-waiting 2; told
     lesson add; press "$ADD"; told
     lesson next; press "$ADD2"; told; press "$NEXT"; told
     lesson send; mark waiting; press "1010 587"; sleep 4; press "1015 590"; told; sleep 24; told 0; mark waited; press "$SEND"; told
