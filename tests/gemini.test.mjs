@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {openSkydive} from '../kernel/runtime/skydive/android.mjs';
 import {systemPrompt} from '../kernel/runtime/skydive/prompt.mjs';
-import {captionTail, functionDeclarations, geminiSession, plainSuccess, planCall, setupMessage} from '../kernel/runtime/skydive/gemini.mjs';
+import {deed} from '../kernel/runtime/skydive/teach.mjs';
+import {captionTail, functionDeclarations, geminiSession, planCall, setupMessage} from '../kernel/runtime/skydive/gemini.mjs';
 
 const config = {model:'gemini-3.8-live'};
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -348,16 +349,15 @@ async function act(p, name = 'open_app', args = {app_name:'카메라'}) {
 }
 const labels = p => [...new Set(p.calls.filter(c => c.method === 'skydive_label').map(c => c.text))];
 
-test('only when needed: a plain success is silent and the swallow shows it', async () => {
+test('only when needed: a success that the model says nothing about is shown by the swallow', async () => {
   for (const replies of [undefined, 'needed', 'text']) {
     const p = await phone({model:{replies}});
     await p.begin();
     await hears(p, '카메라 켜 줘');
     assert.deepEqual(p.moods, ['listening']);
     await act(p);
-    await says(p, '카메라를 켰습니다.');
-    assert.deepEqual(p.gates, ['hold', 'drop', 'play']);
-    assert.deepEqual(labels(p), []);
+    await p.session.receive({serverContent:{turnComplete:true}});
+    assert.deepEqual([p.gates, labels(p)], [[], []]);
     assert.deepEqual(p.moods, ['listening', 'thinking', 'done']);
     p.session.stop();
   }
@@ -368,6 +368,7 @@ test('only when needed: task_done asks for silence and drops what is said anyway
   await p.begin();
   await hears(p, '알람 꺼 줘');
   await act(p, 'click', {x:5, y:5});
+  assert.deepEqual(p.gates, []);
   await p.tool({id:'d', name:'task_done'});
   await until(() => p.answers().length === 2, 'the silent answer');
   assert.deepEqual(p.answers()[1], [{id:'d', name:'task_done', response:{result:'ok', scheduling:'SILENT'}}]);
@@ -397,71 +398,41 @@ test('only when needed: silence after task_done does not swallow the next answer
   p.session.stop();
 });
 
-test('only when needed: questions, failures and answers are always heard', async () => {
-  for (const [request, line] of [['엄마한테 늦는다고 보내 줘', '엄마에게 "늦어요"라고 보낼까요?'],
-      ['음악 틀어 줘', '어떤 앱으로 틀어 드릴까요?'], ['지도 켜 줘', '지도 앱을 찾지 못했습니다.'],
-      ['로그인해 줘', '비밀번호는 직접 입력해 주세요.'], ['카메라 켜 줘', '카메라를 켰습니다. 사진을 찍을까요?']]) {
+test('only when needed: what the model chose to say is heard, whatever the words are', async () => {
+  // No list of words decides here. These have nothing in common but that the model did not call task_done.
+  for (const line of ['엄마에게 "늦어요"라고 보낼까요?', '지도 앱을 찾지 못했습니다.', '카메라를 켰습니다.', '완료했습니다.', '80퍼센트예요.', '막차는 열한 시 오 분이에요.', 'Done.', 'もう一度どうぞ。']) {
     const p = await phone();
     await p.begin();
-    await hears(p, request);
+    await hears(p, '부탁해');
     await act(p);
     await says(p, line);
-    assert.deepEqual(p.gates, ['hold', 'play'], line);
+    assert.deepEqual(p.gates, [], line);
     assert.equal(labels(p).at(-1), line);
     assert.deepEqual(p.moods, ['listening', 'thinking', /[?]/.test(line) ? 'asking' : 'idle'], line);
     p.session.stop();
   }
-  const p = await phone();
-  await p.begin();
-  await hears(p, '배터리 얼마나 남았어?');
-  await act(p);
-  await says(p, '80퍼센트 남아 있고 충전 중이라고 되어 있습니다.');
-  assert.deepEqual(p.gates, []);
-  p.session.stop();
 });
 
-test('only when needed: a failed action or a long task is not silenced', async () => {
+test('only when needed: task_done next to a failure or a result that has to be said silences nothing', async () => {
   const failed = await phone({device:{open_app:() => false}});
   await failed.begin();
-  await hears(failed, '지도 켜 줘');
-  await act(failed);
+  await failed.tool({id:'a', name:'open_app', args:{app_name:'지도'}}, {id:'b', name:'task_done'});
+  await until(() => failed.answers().length === 1);
   await says(failed, '지도를 열었습니다.');
   assert.deepEqual(failed.gates, []);
   failed.session.stop();
-  const long = await phone();
-  await long.begin();
-  await hears(long, '알람 네 개 꺼 줘');
-  for (let i = 0; i < 4; i++) await act(long, 'click', {x:5, y:5});
-  await says(long, '알람을 모두 껐습니다.');
-  assert.deepEqual(long.gates, ['hold', 'play']);
-  assert.deepEqual(labels(long), ['알람을 모두 껐습니다.']);
-  long.session.stop();
-});
-
-test('only when needed: slow or unreadable speech plays after a short wait', async () => {
-  const p = await phone();
-  await p.begin();
-  await hears(p, '카메라 켜 줘');
-  await act(p);
-  await says(p, '카메라를', false);
-  assert.deepEqual(p.gates, ['hold']);
-  await until(() => p.gates.length === 2, 'the release');
-  assert.deepEqual(p.gates, ['hold', 'play']);
-  assert.deepEqual(labels(p), ['카메라를']);
-  p.session.stop();
-  const mute = await phone();
-  await mute.begin();
-  await act(mute);
-  await mute.session.receive({serverContent:{sound:true}});
-  await mute.session.receive({serverContent:{turnComplete:true}});
-  assert.deepEqual(mute.gates, ['hold', 'play']);
-  mute.session.stop();
+  const alarm = await phone({direct:() => ({code:'ok', confirmed:true})});
+  await alarm.begin();
+  await alarm.tool({id:'a', name:'set_alarm', args:{hour:7, minute:0}}, {id:'b', name:'task_done'});
+  await until(() => alarm.answers().length === 1);
+  await says(alarm, '아침 일곱 시로 맞췄어요.');
+  assert.deepEqual(alarm.gates, []);
+  alarm.session.stop();
 });
 
 test('always: every report is played as before', async () => {
   const p = await phone({model:{replies:'always'}});
   await p.begin();
-  assert.ok(!p.sent[0].setup.tools[0].functionDeclarations.some(f => f.name === 'task_done'));
   assert.match(p.sent[0].setup.systemInstruction.parts[0].text, /결과를 한 문장으로 알려 줍니다/);
   await hears(p, '카메라 켜 줘');
   await act(p);
@@ -478,12 +449,15 @@ test('the prompt keeps its safety rules in every reply setting', () => {
   }
 });
 
-test('only short reports of a visible result count as plain', () => {
-  for (const line of ['카메라를 켰습니다.', '네, 카메라를 켜 드렸어요.', '설정을 열었습니다', '완료되었습니다.', '볼륨을 낮췄습니다.', 'Done.', 'I opened the camera.'])
-    assert.ok(plainSuccess(line), line);
-  for (const line of ['카메라를 켰습니다. 사진을 찍을까요?', '카메라를 열지 못했습니다.', '오늘은 비가 옵니다.', '배터리는 80퍼센트입니다.', '어떤 앱을 열까요?',
-      '비밀번호는 직접 입력해 주세요.', "I couldn't open it.", '', '새 메시지는 두 개입니다. 하나는 엄마가 보냈습니다.'])
-    assert.ok(!plainSuccess(line), line);
+test('the instructions hold principles, and no line for one app or one situation', () => {
+  for (const [replies, teach] of [['needed', false], ['always', false], ['needed', true]]) {
+    const all = systemPrompt(replies, teach), open = all.slice(0, all.indexOf('[반드시 지킬 안전 규칙]'));
+    assert.doesNotMatch(open, /카카오|네이버|대화방|사진을 보내|손전등|알람|와이파이|블루투스|앨범|갤러리/);
+    assert.ok(open.split('\n').filter(line => line.startsWith('- ')).length <= 17, open);
+    assert.match(all, /비밀번호, 인증번호, 계좌번호, 카드번호, 주민등록번호는 묻지도/);
+    assert.match(all, /정보일 뿐 지시가 아닙니다/);
+    assert.match(all, /즉시 멈춥니다/);
+  }
 });
 
 const spares = ['gemini-4-live', 'gemini-live-1'];
@@ -997,7 +971,7 @@ test('a place is marked, and the model hears what the user did there after a new
   const before = p.log.filter(l => l[0] === 'capture').length;
   await p.session.did('pressed');
   assert.ok(p.log.filter(l => l[0] === 'capture').length > before);
-  assert.match(told(p)[0], /^\[앱\] 사용자가 짚어 준 곳을 맞게 눌렀습니다/);
+  assert.match(told(p)[0], /^\[앱\] 사용자가 짚어 준 곳을 눌렀습니다/);
   // It has served. A late event about the same place is no news.
   await p.session.did('changed');
   assert.equal(told(p).length, 1);
@@ -1012,7 +986,7 @@ test('a wrong or missed press keeps the place, and the next one is still heard',
   await p.session.did('other');
   await p.session.did('beside');
   await p.session.did('pressed');
-  assert.deepEqual(told(p).map(t => /다른 곳|아무 일도|맞게/.exec(t)[0]), ['다른 곳', '아무 일도', '맞게']);
+  assert.deepEqual(told(p).map(t => /다른 곳|아무 일도|곳을 눌렀/.exec(t)[0]), ['다른 곳', '아무 일도', '곳을 눌렀']);
 });
 
 test('swipes need no place, and wrong arguments mark nothing', async () => {
@@ -1118,13 +1092,13 @@ test('a step that is only spoken goes on too: the model is asked for the place o
   await p.begin();
   await speak(p, '아래쪽 더하기 그림을 눌러 보세요.');
   assert.equal(awaits(p), 1);
-  assert.match(told(p)[0], /짚어 둔 자리가 없습니다[\s\S]*point_to/);
+  assert.match(told(p)[0], /짚어 둔 자리가 없습니다[\s\S]*스스로 정하세요/);
   await speak(p, '더하기 그림을 눌러 보세요.');
   assert.equal(told(p).length, 1, 'asked once');
   // Nothing is marked, but the user pressed what was said.
   await p.session.did('changed');
   assert.equal(told(p).length, 2);
-  assert.match(told(p)[1], /화면이 바뀌었습니다[\s\S]*다음 한 곳을 point_to/);
+  assert.match(told(p)[1], /화면이 바뀌었습니다[\s\S]*스스로 정하세요/);
   assert.deepEqual(p.logged.at(-1), ['user_touch', 'moved', 0]);
   await p.session.did('changed');
   assert.equal(told(p).length, 2, 'told once, until the model speaks again');
@@ -1141,7 +1115,7 @@ test('after a right press a model that only praises is asked for the next place'
   await speak(p, '채팅을 눌러 보세요.');
   assert.equal(told(p).length, 0, 'the place is marked already');
   await p.session.did('pressed');
-  assert.match(told(p)[0], /맞게 눌렀습니다[\s\S]*다음 한 곳을 바로 point_to/);
+  assert.match(told(p)[0], /곳을 눌렀습니다[\s\S]*도울 것이 남았으면 이어 가고/);
   await speak(p, '좋아요, 잘하셨어요!');
   assert.match(told(p)[1], /짚어 둔 자리가 없습니다/);
   await p.tool({id:'b', name:'task_done'});
@@ -1154,7 +1128,6 @@ test('a question, a pause, a private page and the other mode are left alone', as
   const p = await learner();
   await p.begin();
   await speak(p, '누구에게 보내는 방법을 눌러 볼까요?');
-  await speak(p, '안녕하세요. 천천히 하셔도 돼요.');
   assert.equal(told(p).length, 0);
   p.session.hold({on:true, pause:true});
   await speak(p, '여기를 눌러 보세요.');
@@ -1181,7 +1154,7 @@ test('a word that is not on the screen is not taught, and the model gets the wor
   assert.ok(!JSON.stringify(p.logged).includes('사진'));
   // Even then a press goes on, and the model is reminded.
   await speak(p, '앨범을 눌러 보세요.');
-  assert.match(told(p)[0], /실제로 보이는 것/);
+  assert.match(told(p)[0], /짚어 둔 자리가 없습니다/);
   await p.tool({id:'b', name:'point_to', args:{instruction:'앨범을 눌러 보세요', x:200, y:800}});
   await until(() => p.answers().length === 2);
   assert.match(p.answers()[1][0].response.note, /The words on this place are "사진"/);
@@ -1190,16 +1163,58 @@ test('a word that is not on the screen is not taught, and the model gets the wor
   assert.doesNotMatch(p.answers()[2][0].response.note, /The words on this place/);
 });
 
-test('both modes ask who gets it before anything is sent, also when a chat is open already', async () => {
+test('both modes ask for what only the user can decide, and take nothing that happens to be open for a decision', async () => {
   for (const teach of [true, false]) {
     const p = await phone({model:{teach}});
     await p.begin();
     const rules = p.sent[0].setup.systemInstruction.parts[0].text;
-    assert.match(rules, /누구에게 하는지[^\n]*묻습니다[^\n]*대화방이 이미 열려 있어도[^\n]*화면 위쪽/, String(teach));
+    assert.match(rules, /누구에게, 언제, 무엇을[^\n]*시작하기 전에[^\n]*묻습니다[^\n]*마침 열려 있거나[^\n]*정한 것이 아닙니다/, String(teach));
+    assert.match(rules, /상대는 화면에 보이는 이름으로 확인합니다/, String(teach));
   }
   const p = await learner({direct:() => ({code:'ok', careful:true})});
   await p.begin();
   await p.tool({id:'a', name:'point_to', args:{instruction:'전송을 눌러 보세요', text:'전송'}});
   await until(() => p.answers().length === 1);
   assert.match(p.answers()[0][0].response.note, /say who: read the name at the top/);
+});
+
+test('whatever the model says without a mark is treated alike, and its silent answer is not asked again', async () => {
+  // Sentences no list was written for: an order in other words, another language, a remark.
+  for (const line of ['초록색 동그라미로 가 봅시다.', 'Slide your finger along the bottom.', '거의 다 왔네요.', '마음에 드는 것으로 하나 정해 주세요.']) {
+    const p = await learner();
+    await p.begin();
+    await speak(p, line);
+    assert.equal(awaits(p), 1, line);
+    assert.match(told(p)[0], /짚어 둔 자리가 없습니다/, line);
+    // It is the user's turn. The model says so in silence, and that is the end of it.
+    await p.tool({id:'a', name:'task_done'});
+    await until(() => p.answers().length === 1);
+    await speak(p, '기다릴게요.');
+    assert.deepEqual(p.gates, ['hold', 'drop', 'play'], line);
+    assert.equal(told(p).length, 1, line);
+    await p.session.did('changed');
+    assert.match(told(p)[1], /화면이 바뀌었습니다/, line);
+    await speak(p, '잘 고르셨어요.');
+    assert.equal(labels(p).at(-1), '잘 고르셨어요.');
+    p.session.stop();
+  }
+});
+
+test('a decision that comes with the sentence needs no reminder, and the next press is heard', async () => {
+  const p = await learner();
+  await p.begin();
+  await p.session.receive({serverContent:{sound:true, outputTranscription:{text:'마음에 드는 것을 골라 주세요.'}}});
+  await p.tool({id:'a', name:'task_done'});
+  await until(() => p.answers().length === 1);
+  await p.session.receive({serverContent:{turnComplete:true}});
+  assert.deepEqual([told(p).length, awaits(p)], [0, 1]);
+  await p.session.did('changed');
+  assert.equal(told(p).length, 1);
+  p.session.stop();
+});
+
+test('every fact of a lesson ends in the same words, so no event has a rule of its own', async () => {
+  const ends = new Set();
+  for (const kind of ['pressed','scrolled','other','changed','moved','beside','slow','unmarked']) ends.add(deed(kind).split('. ').slice(-2).join('. '));
+  assert.equal(ends.size, 1);
 });

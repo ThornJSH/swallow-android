@@ -316,10 +316,11 @@ PY
     told() { sleep "${1:-6}"; tail -n +$((SEEN + 1)) "$LOG" | grep -oE " text .*" | cut -c1-120; SEEN=$(wc -l < "$LOG"); }
     lesson() { SEEN=$(wc -l < "$LOG"); echo "== $1"; mark go > /dev/null; waitlog "shown $1" 25; sleep 1; pic "teach-$1" 0; tail -n +$((SEEN + 1)) "$LOG" | grep -oE "answer .*" | cut -c1-230; SEEN=$(wc -l < "$LOG"); }
     press() { adb shell input tap $1; }
-    export LESSONS="spoken wrong add next send field send-typed mute swipe spot two gone away icon"
+    export LESSONS="spoken waits wrong add next send field send-typed mute swipe spot two gone away icon"
     session new teach '<boolean name="teach" value="true"/>'; waitlog " ready" 60; page
     adb logcat -c; pic teach-0-cap 0; echo "== nothing gets through"; mark go; waitlog refused-all 40; grep -c "Learning mode is on" "$LOG"; adb logcat -d -s StepsPage | grep -c StepsPage:
     echo "== only spoken, nothing marked"; lesson spoken; told 2; press "$NEXT"; told 8
+    echo "== the user chooses, no reminder"; lesson waits; told 6; press "$NEXT"; told 8
     lesson wrong; press "$ADD"; pic teach-waiting 2; told
     lesson add; press "$ADD"; told
     lesson next; press "$ADD2"; told; press "$NEXT"; told

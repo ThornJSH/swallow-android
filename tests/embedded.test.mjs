@@ -45,7 +45,9 @@ test('the joined program runs a whole session through its native bridge', async 
   assert.deepEqual(captures, [600]);
   await picture(Date.now() + 700);
   assert.equal(sent.at(-1).toolResponse.functionResponses[0].response.result, 'ok');
-  // The default setting holds what follows a success, and drops a plain report.
+  // The model chooses silence with task_done. What it says after that is dropped.
+  assert.deepEqual(gates, []);
+  await post('event', {toolCall:{functionCalls:[{id:'c2', name:'task_done'}]}});
   assert.deepEqual(gates, ['hold']);
   await post('event', {serverContent:{sound:true, outputTranscription:{text:'카메라를 켰습니다.'}}});
   await post('event', {serverContent:{turnComplete:true}});
@@ -81,7 +83,7 @@ test('the joined program points at a place and goes on when the user pressed it'
   assert.equal(sent.at(-1).toolResponse.functionResponses[0].response.result, 'ok');
   await post('lesson', 'pressed');
   await picture(Date.now() + 5000);
-  assert.match(JSON.stringify(sent.at(-1)), /맞게 눌렀습니다/);
+  assert.match(JSON.stringify(sent.at(-1)), /짚어 준 곳을 눌렀습니다/);
   assert.deepEqual(logged.at(-1), ['user_touch', 'pressed', 0]);
   assert.deepEqual(ends, []);
 });

@@ -182,6 +182,11 @@ createServer((request, response) => {
         // Like the real model did: it tells the step and marks nothing.
         send({serverContent:{outputTranscription:{text:'이제 다음을 눌러 보세요.'}}});
         send({serverContent:{turnComplete:true}});
+      } else if (name === 'waits') {
+        // It leaves the choice to the user, in words that no list of the app knows, and says in silence that it waits.
+        send({serverContent:{outputTranscription:{text:'마음에 드는 것으로 하나 정해 주세요.'}}});
+        await ask('task_done');
+        send({serverContent:{turnComplete:true}});
       } else await ask('point_to', {instruction:'여기를 눌러 보세요', ...lessons[name]});
       note('shown', name);
     }

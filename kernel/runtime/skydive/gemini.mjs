@@ -3,7 +3,7 @@
 // desktop wire commands that commands.mjs and android.mjs already validate.
 import {systemPrompt} from './prompt.mjs';
 import {BadCall, directAnswer, directArguments, directCommand, directCommands} from './direct.mjs';
-import {HESITATE_MS, TEACHING, asks, deed, orders, pointPlan, pointed, teachDeclarations, teachOff, teachOn, teachRules, unmarked} from './teach.mjs';
+import {HESITATE_MS, TEACHING, asks, deed, pointPlan, pointed, teachDeclarations, teachOff, teachOn, teachRules, unmarked} from './teach.mjs';
 import {haltWords, stepDeclarations, stepPlan, stepProblem, stepsAnswer} from './steps.mjs';
 
 const GRID = 1000;
@@ -70,10 +70,11 @@ export const functionDeclarations = [
   declare('end_session', 'Stop screen sharing and end the session. Use it only when the user asks to finish.'),
 ];
 
-// Called in place of a spoken "done". The answer to it asks the model to stay silent.
+// How the model chooses silence. The answer to it asks for silence too.
 export const doneDeclaration = {
   name:'task_done', behavior:'NON_BLOCKING',
-  description:'Call this instead of speaking when the request succeeded and its result is visible on the screen. Say nothing before or after it.',
+  description:'You have nothing to do and nothing to say now: the user can see that it is done, or it is their turn. ' +
+    'Call it instead of speaking. What you say after it is not heard, so say first what the user has to know.',
 };
 
 // One message fits gemini-3.8-live, gemini-4-live and gemini-live-1: with no thinking level set, all three
@@ -90,8 +91,7 @@ export function setupMessage({model, voice = 'Kore', replies = 'needed', teach =
       speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}},
     },
     systemInstruction:{parts:[{text:systemPrompt(replies, teach)}]},
-    tools:[{functionDeclarations:replies === 'always' ? functionDeclarations
-      : [...functionDeclarations, fallback ? {...doneDeclaration, behavior:'BLOCKING'} : doneDeclaration]}],
+    tools:[{functionDeclarations:[...functionDeclarations, fallback ? {...doneDeclaration, behavior:'BLOCKING'} : doneDeclaration]}],
     realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:700}},
     // Without compression a session with video ends after about two minutes.
     contextWindowCompression:{triggerTokens:40000, slidingWindow:{targetTokens:20000}},
@@ -187,43 +187,26 @@ export function captionTail(value, limit = 90) {
   return start && start.index < limit - 12 ? tail.slice(start.index + 2) : '…' + tail;
 }
 
-// Words that make a sentence worth hearing: a question, a request, or something that went wrong.
-const NEEDED = /[?？]|까요|나요|세요|주시|못|없|안 |않|실패|오류|막혀|막혔|어렵|직접|죄송|대신|확인|sorry|n't|cannot|unable|fail|not |please|should|shall/i;
-const PLAIN = new RegExp('^(네|예|알겠습니다|좋아요|okay|ok|sure)?[,. ]*[^.!?]{0,30}?(' +
-  '(켰|껐|열었|닫았|눌렀|내렸|올렸|넘겼|돌아갔|돌아왔|이동했|실행했|입력했|높였|낮췄|줄였|바꿨|재생했|멈췄|완료했|완료됐|완료되었|드렸|됐|되었)(습니다|어요|네요)' +
-  "|다 했(습니다|어요)|done|opened|turned (on|off)|closed|is (now )?(open|on|off))[^.!?]{0,12}[.! ]*$", 'i');
-const QUESTION = /[?？]|뭐|무엇|무슨|몇|언제|어디|누구|누가|왜|어떻게|얼마|어느|알려|읽어|설명|말해|\b(what|when|where|who|why|how|which|tell|read)\b/i;
-const LONG_TASK = 4, HOLD_MS = 1500, LONGEST_PLAIN = 45;
+// How long silence is kept after task_done.
+const HOLD_MS = 1500;
 
-/** True only for a short sentence that repeats what the screen already shows. */
-export function plainSuccess(value) {
-  const line = value.replace(/\s+/g, ' ').trim();
-  return line.length > 0 && line.length <= LONGEST_PLAIN && !NEEDED.test(line) && PLAIN.test(line);
-}
-
-// "Only when needed": decide whether a sentence that follows a successful action is
-// played. It is held for a moment, never cut in the middle. When in doubt, it plays.
-export function speechPolicy({replies = 'needed', voice, cue, show, forget}) {
+// What the user hears is the choice of the model: it speaks, or it calls task_done and stays silent. The words of a
+// sentence are never judged here. Only what still arrives after task_done is dropped.
+export function speechPolicy({replies = 'needed', voice, cue, forget}) {
   const quiet = replies !== 'always';
-  let acted = 0, failed = false, done = false, holding = false, spoke = false, spoken = false, cued = false, timer, last;
-  let request = '', fresh = true, mood = 'idle';
+  let acted = 0, failed = false, done = false, holding = false, spoke = false, spoken = false, cued = false, last, mood = 'idle';
 
   // What the swallow shows: idle, listening, thinking, asking or done.
   function feel(next) { if (mood !== next) cue(mood = next); }
-
-  function calm() { clearTimeout(timer); timer = undefined; }
   function release() {
     if (!holding) return;
     holding = false;
-    calm();
     voice('play');
-    if (spoke) spoken = true;
   }
-  function hold() {
-    if (!quiet || holding) return;
-    holding = true;
+  function drop() {
+    voice('drop');
     spoke = false;
-    voice('hold');
+    return 'dropped';
   }
   function finish() {
     if (quiet && !cued && !failed && !spoken && (done || acted > 0)) { cued = true; feel('done'); }
@@ -231,60 +214,46 @@ export function speechPolicy({replies = 'needed', voice, cue, show, forget}) {
   function clear() {
     clearTimeout(last);
     release();
-    acted = 0; failed = done = spoke = spoken = cued = false; fresh = true;
-  }
-  // `line` is the transcript of everything held so far.
-  function judge(line, complete) {
-    if (!holding || !spoke && !line.trim()) return;
-    if (NEEDED.test(line) || line.trim().length > LONGEST_PLAIN && !done) return release();
-    if (!complete) {
-      timer ??= setTimeout(() => { release(); show(); }, HOLD_MS);
-      return;
-    }
-    // Sound without a transcript cannot be judged, so it plays.
-    if (line.trim() && (done || plainSuccess(line))) { calm(); voice('drop'); spoke = false; return 'dropped'; }
-    release();
+    acted = 0; failed = done = spoke = spoken = cued = false;
   }
   return {
     get holding() { return holding; },
-    heard(value) {
+    heard() {
       if (done) clear();
-      if (fresh) { request = ''; fresh = false; }
       if (mood !== 'thinking') feel('listening');
-      request = (request + value).slice(-300);
     },
-    // Before the results of a group of calls go to the model.
-    answered({worked, errors, finished, tell}) {
+    // Before the results of a group of calls go to the model. `tell`: one of them has to be said. `silent`: task_done
+    // means silence even where every report is spoken, because the app asked and the user did not.
+    answered({worked, errors, finished, tell, silent}) {
       acted += worked;
       failed = errors > 0;
-      if (finished) done = true;
-      if (failed || tell) return release();
-      if (done) {
-        finish();
-        // A silent answer may never be followed by a finished turn. The next sentence is a new one.
-        clearTimeout(last);
-        last = setTimeout(() => { if (holding && spoke) { voice('drop'); spoke = false; forget(); } clear(); }, HOLD_MS);
-      }
-      if (done || acted > 0 && acted < LONG_TASK && !QUESTION.test(request)) hold();
-      else release();
+      done = finished && !failed;
+      if (!done || tell || !quiet && !silent) return release();
+      finish();
+      if (!holding) { holding = true; spoke = false; voice('hold'); }
+      // A silent answer may never be followed by a finished turn. The next sentence is a new one.
+      clearTimeout(last);
+      last = setTimeout(() => { if (spoke) { drop(); forget(); } clear(); }, HOLD_MS);
     },
-    sound() { spoke = true; if (!holding) spoken = true; },
-    judge,
+    sound() { if (holding) spoke = true; else spoken = true; },
+    // The end of what the model said. `line` is the transcript.
+    judge(line, complete) {
+      if (holding && complete && (spoke || line.trim())) return drop();
+    },
     // The model finished its turn and no action is left.
     settle(line) {
       finish();
-      if (/[?？]|까요/.test(line)) feel('asking');
+      if (asks(line)) feel('asking');
       else if (!cued) feel('idle');
       clear();
     },
+    // The app is about to tell the model something, and the answer to that is new.
+    fresh() { if (done) clear(); },
     reset() { spoke = false; clear(); feel('idle'); },
-    // It moved on to the next action, so what it said on the way is not needed.
-    acting(line, quietly) {
+    // It moved on to the next action. After task_done nothing it said on the way is needed.
+    acting(quietly) {
       if (!quietly) feel('thinking');
-      if (!holding || !spoke) return;
-      if (NEEDED.test(line)) return release();
-      calm(); voice('drop'); spoke = false;
-      return 'dropped';
+      if (holding && spoke) return drop();
     },
   };
 }
@@ -342,7 +311,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   let model = config.model, fresh = false, connectedOnce = false;
   let running, stepping, dropped = false, unsaved = false, declined = false, caption = '', captionAt = 0;
   const frames = [], queue = [], waiters = new Set();
-  const policy = speechPolicy({replies:config.replies, voice, cue, show:() => { void showCaption(false); },
+  const policy = speechPolicy({replies:config.replies, voice, cue,
     forget:() => { caption = ''; }});
   // While the menu of the phone is open or the user paused, nothing new begins.
   let held = false, paused = false, quitting = false;
@@ -352,8 +321,9 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   // Learning mode. Android decides about it, this only follows. `taught` is what the instructions of this conversation say.
   let teach = Boolean(config.teach), taught = teach, asked = false;
   let lesson, hesitate;
-  // Without a mark a lesson goes on too. `loose`: a change of the page after a touch is told once. `owed`: the model
-  // has to show the next place. `chased`: it was reminded of that, and is not again until the user did something.
+  // Without a mark a lesson goes on too. `loose`: a change of the page after a touch is told once. `owed`: the user did
+  // something and the model has not answered it. `chased`: it heard that nothing is marked, and does not hear it again
+  // until the user did something.
   let loose = false, owed = false, chased = false, talked = false;
   const notes = [];
   const limits = requestLimits(kind => { limited(kind); cue('asking'); });
@@ -429,6 +399,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   function tell(text) {
     if (text) notes.push(text);
     if (ended || !started || !connected || held || running || queue.length || !notes.length) return;
+    policy.fresh();
     send({realtimeInput:{text:notes.splice(0).join('\n')}});
   }
   /** Android turned learning mode on or off. */
@@ -479,14 +450,14 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     owed = !lesson && mine !== undefined;
     tell(deed(kind, shown ? '' : unseen()));
   }
-  /** The model said its sentence. In learning mode a place should be marked now, or the user would wait for nothing. */
+  /** The model said its sentence and marked nothing. It hears that once, and decides alone whether something is missing. */
   function follow(said) {
     if (!teach || lesson || ended || held || hidden || quitting || !talked && !owed) return;
     if (!loose) {
       loose = true;
       void direct('teach_await', {});
     }
-    if (chased || asks(said) || !owed && !orders(said)) return;
+    if (chased || asks(said)) return;
     chased = true;
     owed = false;
     tell(deed('unmarked'));
@@ -643,8 +614,12 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   }
 
   async function run(call, moved) {
-    if (call.name === 'task_done') owed = false;
-    if (call.name === 'task_done') return {result:'ok', scheduling:'SILENT', finished:true};
+    if (call.name === 'task_done') {
+      // It decided that nothing is missing now.
+      owed = false;
+      chased = true;
+      return {result:'ok', scheduling:'SILENT', finished:true};
+    }
     if (hidden && call.name !== 'end_session') return {error:PRIVATE, code:'private'};
     if (call.name === 'start_learning') {
       asked = true;
@@ -752,8 +727,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
       for (const f of frames) f.seen = true;
       if (functionResponses.length) {
         unsaved = true;
-        // A lesson is spoken. Nothing of it is held back.
-        policy.answered({worked, errors, finished, tell:spoken || teach || Boolean(lesson)});
+        policy.answered({worked, errors, finished, tell:spoken, silent:teach});
         send({toolResponse:{functionResponses}});
       }
     }
@@ -789,7 +763,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
       if (running) halt();
     }
     if (typeof inputTranscription?.text === 'string' && inputTranscription.text.trim()) {
-      policy.heard(inputTranscription.text);
+      policy.heard();
       if (lesson) lesson.talk = now();
       quitting = owed = chased = false;
       // The words can arrive in pieces.
@@ -849,7 +823,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (toolCall && Array.isArray(toolCall.functionCalls) && started) {
       if (queue.length >= 16 || toolCall.functionCalls.length > 16) throw Error('Too many pending function calls');
       queue.push({link, calls:toolCall.functionCalls.map(({id, name, args}) => ({id, name, args, paused, quit:quitting}))});
-      if (policy.acting(caption, toolCall.functionCalls.every(f => f?.name === 'task_done')) === 'dropped') caption = '';
+      if (policy.acting(toolCall.functionCalls.every(f => f?.name === 'task_done')) === 'dropped') caption = '';
       void drain();
     }
     // Move to a new connection between actions, not in the middle of one. If
