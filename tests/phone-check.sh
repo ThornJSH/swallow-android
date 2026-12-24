@@ -216,13 +216,14 @@ if [ -d fake-new ] && [ "$1" = steps ]; then
     waitlog "begin send-yes" 40; answer 73 send-yes
     waitlog "begin enter-no" 40; answer 27 enter-no
     waitlog "begin delete-no" 40; answer 27 delete-no
+    waitlog "begin cancel-no" 40; answer 27 cancel-no
     waitlog "did settings" 60; pic steps-settings 0
     waitlog "did settings-search" 60; pic steps-settings-search 1
     waitlog "begin stop" 60; sleep 2; mark stop
     waitlog "did password" 60; pic steps-password 0; waitlog scene-over 40; kill $FAKE
     echo "== what the page saw"; adb logcat -d -s StepsPage | grep StepsPage: | cut -c32- | tee shots/steps-page.txt
     echo "== log on the phone"; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2-
-    # No send, delete or cover without a yes, and every page pressed once.
+    # No send, delete, cancel or cover without a yes, and every page pressed once.
     cat > /tmp/want <<'WANT'
 search 부산 날씨
 search 내일 날씨
@@ -373,7 +374,7 @@ PY
     echo "== asked again"; page '계좌 110-000-000000'; answer 27 private-again; sleep 5; seen | tail -1; kill $FAKE; over ask
     session new private "<set name=\"shield_on\"><string>$P.test</string></set>"; waitlog " ready" 60
     echo "== an app that the user added"; page '오늘 날씨는 맑음'; sleep 8; pic private-8-app 0; mark in-app; sleep 4; mark still-in-app; seen; kill $FAKE; over app
-    session new typing; waitlog " ready" 60; adb shell am force-stop $P.test; adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage > /dev/null; sleep 3; mark go; waitlog scene-over 120; pic private-9-typed 0; kill $FAKE
+    session new typing; waitlog " ready" 60; adb shell am force-stop $P.test; adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage > /dev/null; sleep 3; mark go; waitlog scene-over 160; pic private-9-typed 0; kill $FAKE
     phone; cat shots/private-phone.txt
     adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 4; tap "더 보기"; sleep 2; tap "민감정보"; pic privacy-1 2; tap "막을 앱 고르기"; pic privacy-2 3; tap "확인"; sleep 1
     tap "더 보기"; sleep 2; tap "민감정보"; sleep 2; tap "다루는 방법: 다루지 않기"; pic privacy-3 2; tap "그때마다 묻기"; sleep 1; adb shell run-as $P cat shared_prefs/account.xml | grep privacy

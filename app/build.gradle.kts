@@ -12,8 +12,8 @@ android {
         applicationId = "app.swallow"
         minSdk = 33
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.8.0"
+        versionCode = 15
+        versionName = "0.8.1"
         // The emulator check passes its own ABI. Phones only need the ARM ones.
         val abis = providers.gradleProperty("abis").orNull?.split(",") ?: listOf("arm64-v8a", "armeabi-v7a")
         ndk { abiFilters += abis }

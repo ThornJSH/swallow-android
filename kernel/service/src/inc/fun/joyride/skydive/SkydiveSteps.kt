@@ -21,7 +21,7 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
         val screen: Rect
         val busy: Boolean
         /** A number of an account, card or person, which is not typed for the user. */
-        fun secret(text: String): Boolean
+        fun secret(target: SkydiveWindows.Target, text: String, replaces: Boolean): Boolean
         /** The user looks at the menu. Whatever is next waits. */
         val held: Boolean
         fun press(x: Int, y: Int, done: (Boolean) -> Unit)
@@ -85,7 +85,7 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
             for (i in 0 until node.childCount) node.getChild(i)?.let(::collect)
         }
         collect(node)
-        return texts.singleOrNull()?.takeIf { it.length <= 20 && PrivateWords.typed(it) == null }
+        return texts.singleOrNull()?.takeIf { it.length <= 20 && PrivateWords.shown(it) == null }
     }
 
     /** Looks for a place by its words or its position and touches nothing. */
@@ -326,7 +326,7 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
 
     private fun type(mine: Int, p: JSONObject, tries: Int, answer: (String, JSONObject.() -> Unit) -> Unit) = field(mine, tries, answer) { target ->
         val text = p.getString("text")
-        if (phone.secret(text)) return@field answer("private") {}
+        if (phone.secret(target, text, p.optBoolean("replace"))) return@field answer("private") {}
         val node = target.editor?.takeIf(AccessibilityNodeInfo::refresh)
         val filled = node != null && !node.isShowingHintText && !node.text.isNullOrEmpty()
         fun insert(selected: Boolean) = mark(mine, target, answer) { answer(if (phone.edit(target, null, text, selected)) "ok" else "changed") {} }
@@ -358,5 +358,5 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
         const val FIELD_TRIES = 15
     }
     /** What the model hears of the words on a page never holds a number that this app stays away from. */
-    private fun said(label: String) = if (PrivateWords.typed(label) != null) "(private)" else label.take(60)
+    private fun said(label: String) = if (PrivateWords.shown(label) != null) "(private)" else label.take(60)
 }

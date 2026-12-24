@@ -14,6 +14,26 @@ internal object SkydiveEditor {
         else -> false
     }
 
+    /** Would this put the number of an account, a card or a person into the field? `replaces`: what is there now goes away. */
+    fun secret(ax: SkydiveWindows, target: SkydiveWindows.Target, text: String, replaces: Boolean = false): Boolean {
+        if (text.none(Char::isDigit)) return false
+        val node = target.editor?.takeIf { it.refresh() && !it.isPassword }
+        if (node != null) {
+            val name = listOf(node.hintText, node.labeledBy?.text, node.contentDescription).filterNotNull().joinToString(" ")
+            val existing = if (replaces || node.isShowingHintText) "" else node.text?.toString().orEmpty()
+            val start = minOf(node.textSelectionStart, node.textSelectionEnd).let { if (it < 0) existing.length else it.coerceAtMost(existing.length) }
+            val end = maxOf(node.textSelectionStart, node.textSelectionEnd).coerceIn(start, existing.length)
+            return PrivateWords.typed(text, existing.substring(0, start), existing.substring(end), name) != null
+        }
+        // An editor without a view tree still tells what stands around its cursor.
+        val ime = ax.inputMethod?.takeIf { target.input != null && it.currentInputStarted }
+        val around = if (replaces) null else runCatching { ime?.currentInputConnection?.getSurroundingText(60, 60, 0) }.getOrNull()
+        val whole = around?.text?.toString().orEmpty()
+        val start = minOf(around?.selectionStart ?: 0, around?.selectionEnd ?: 0).coerceIn(0, whole.length)
+        val end = maxOf(around?.selectionStart ?: 0, around?.selectionEnd ?: 0).coerceIn(start, whole.length)
+        return PrivateWords.typed(text, whole.substring(0, start), whole.substring(end), ime?.currentInputEditorInfo?.hintText?.toString().orEmpty()) != null
+    }
+
     // A Tab may advance the form, but must never activate Send, Go, or Done.
     fun navigation(key: String, options: Int): Int? {
         val action = options and EditorInfo.IME_MASK_ACTION

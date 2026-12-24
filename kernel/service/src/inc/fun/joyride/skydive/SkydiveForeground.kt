@@ -329,7 +329,7 @@ class SkydiveForeground : android.app.Service() {
         override val screen get() = this@SkydiveForeground.screen
         override val busy get() = confirm?.open == true
         override val held get() = menuOpen
-        override fun secret(text: String) = PrivateWords.typed(text) != null
+        override fun secret(target: SkydiveWindows.Target, text: String, replaces: Boolean) = SkydiveEditor.secret(ax, target, text, replaces)
         override fun press(x: Int, y: Int, done: (Boolean) -> Unit) = gesture?.apply("click", JSONObject().put("x", x).put("y", y),
             screen.width(), screen.height(), done) ?: done(false)
         override fun ask(label: String, done: (String) -> Unit) {
@@ -484,7 +484,7 @@ class SkydiveForeground : android.app.Service() {
         if (menuOpen) { main.postDelayed({ dispatch(method, p, done) }, MENU_POLL_MS); return }
         observe()
         val window = target ?: return done(false)
-        if (method == "type_text" && PrivateWords.typed(p.getString("text")) != null) {
+        if (method == "type_text" && SkydiveEditor.secret(ax, window, p.getString("text"))) {
             peer?.secret()
             return done(false)
         }
@@ -515,7 +515,8 @@ class SkydiveForeground : android.app.Service() {
                 "click" -> {
                     val label = labelAt(p)
                     val risky = RiskGuard.risky(label) || RiskGuard.agrees(label) && RiskGuard.warns(ax.windows, window.id)
-                    if (p.optString("mouse_button") != "right" && risky) ask(label, { done(false) }) {
+                    // Holding counts too. A button without a menu of its own is pressed when the finger leaves it.
+                    if (risky) ask(label, { done(false) }) {
                         // Press only the same control. The screen can change while the user reads.
                         if (w != 0 && labelAt(p) == label) gesture!!.apply(method, p, w, h, done) else done(false)
                     } else gesture!!.apply(method, p, w, h, done)

@@ -52,7 +52,9 @@ class LabelMatchTest {
     @Test fun aPlainYesIsAskedAboutWhenTheTextAroundItIsRisky() {
         for (word in listOf("확인", "예", "계속", "OK", "Yes")) assertTrue(word, RiskGuard.agrees(word))
         for (word in listOf("취소", "확인 방법", "닫기")) assertFalse(word, RiskGuard.agrees(word))
-        for (text in listOf("사진 3장을 삭제할까요?", "정말 탈퇴하시겠습니까?", "12,000원을 결제합니다", "Delete this chat?")) assertTrue(text, RiskGuard.warning(text))
-        for (text in listOf("저장하지 않고 나갈까요?", "글꼴 크기", "블루투스를 켤까요?", "결제 내역")) assertFalse(text, RiskGuard.warning(text))
+        for (text in listOf("사진 3장을 삭제할까요?", "정말 탈퇴하시겠습니까?", "12,000원을 결제합니다", "Delete this chat?",
+            "예약을 취소하시겠습니까?", "취소할까요?", "이 작업은 취소할 수 없습니다", "Are you sure you want to cancel?")) assertTrue(text, RiskGuard.warning(text))
+        for (text in listOf("저장하지 않고 나갈까요?", "글꼴 크기", "블루투스를 켤까요?", "결제 내역", "취소", "Cancel", "예약이 취소되었습니다",
+            "취소하려면 뒤로 가기를 누르세요")) assertFalse(text, RiskGuard.warning(text))
     }
 }

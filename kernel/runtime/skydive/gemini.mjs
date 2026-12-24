@@ -295,7 +295,7 @@ const LEARNING = new Set(['point_to','look','wait','show_message','draw_on_scree
 const QUIT = 'Stopped by the user with a button on the phone. Do not go on with it. Call no function until they speak again.';
 const PRIVATE = 'A bank app, a password or the number of an account, a card or a person is on the screen. This app stays away from that: no picture, no sound and no touch until it is gone. ' +
   'Tell the user in one short sentence that you leave this page to them and go on when they leave it. Never say what the page may hold. Call no function.';
-const SECRET = 'Not typed. It looks like the number of an account, a card or a person, and this app never types those. Ask the user to type it. Do not repeat the number.';
+const SECRET = 'Not typed. It looks like the number of an account, a card or a person, and this app never types those, not in pieces either. Ask the user to type it. Do not repeat the number.';
 const PAUSED = 'The user paused here and has now resumed. The screen may be different. Look at the new picture and go on with the same request from there.';
 const LIMIT_ANSWER = {
   actions:`Not executed. The limit of ${MAX_ACTIONS} actions for one request is reached. Stop now. Tell the user in one sentence how far you got and ask whether to go on. Call no function until they answer.`,

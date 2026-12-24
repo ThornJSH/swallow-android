@@ -136,6 +136,7 @@ public class StepsPage extends Activity {
         over.setOnClickListener(v -> saw("cover"));
         pile.addView(over, new FrameLayout.LayoutParams(700, 130));
         all.addView(pile);
+        button(all, "예약 취소", "cancelled", null);
         for (int i = 1; i <= 30; i++) button(all, i == 30 ? "맨 아래 항목" : "항목 " + i, "item " + i, null);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(all);

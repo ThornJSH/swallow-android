@@ -102,6 +102,7 @@ createServer((request, response) => {
       ['hide-keyboard', row(step('back'))],
       ['delete-no', row(tap('정리'), tap('확인'))],
       ['delete-closed', row(tap('취소'))],
+      ['cancel-no', row(tap('예약 취소'))],
       ['settings', row(step('open_app', '설정'), tap('네트워크 및 인터넷'), tap('인터넷'))],
       ['settings-back', row(step('back'), step('back'))],
       ['settings-search', row(tap('검색'), step('type', '글꼴'), tap('글꼴', {which:1}))],
@@ -213,7 +214,7 @@ createServer((request, response) => {
   }
   async function typing() {
     await new Promise(resolve => { go = resolve; });
-    for (const text of ['110-000-000000', '4111 1111 1111 1111', '안녕하세요']) {
+    for (const text of ['110-000-000000', '11000000000000', '4111 1111 1111 1111', '안녕하세요']) {
       said('부탁해');
       await ask('do_steps', {steps:[{action:'tap', text:'메시지'}, {action:'type', text, replace_all:true}]});
       await ask('type', {text});

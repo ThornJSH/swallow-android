@@ -115,4 +115,14 @@ class GeminiSessionTest {
             "Sender", "Postcode", "Display", "카카오톡", "삭제한 사진과 동영상은 30일 동안 휴지통에 보관된 뒤 완전히 지워집니다. 자세히 보기"))
             assertFalse(label, RiskGuard.risky(label))
     }
+
+    /** 0.8.0 pressed all of these without a question. The words before "cancel" are on no list. */
+    @Test fun cancellingSomethingIsRiskyAndClosingAQuestionIsNot() {
+        for (label in listOf("예약 취소", "예약취소", "주문 취소", "구독 취소", "결제 취소하기", "진료예약취소", "수강 취소", "봉사 신청 취소", "멤버십 취소", "일정 취소", "취소하기", "취소 신청", "취소 요청하기",
+                "예, 취소합니다", "예약 취소 버튼", "주문 취소 (1)", "Cancel order", "Cancel booking", "Cancel my orders", "Yes, cancel it", "CANCEL SUBSCRIPTION"))
+            assertTrue(label, RiskGuard.risky(label))
+        for (label in listOf("취소", " 취소 ", "취소 버튼", "취소 (5)", "선택 취소", "전체 선택 취소", "실행 취소", "취소선", "취소 내역", "예약 취소 안내", "환불·취소 규정", "취소 안 함", "취소하지 않기", "예약이 취소되었습니다",
+                "Cancel", "CANCEL", "Cancel button", "Cancel selection", "Don't cancel", "Don’t cancel", "Do not cancel", "Cancellation policy", "Cancelled"))
+            assertFalse(label, RiskGuard.risky(label))
+    }
 }
