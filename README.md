@@ -2,7 +2,7 @@
 
 # 제비 (SWallow)
 
-**말로 부탁하면 휴대폰을 대신 눌러 주고, 배우고 싶을 때는 누를 곳을 짚어 주는 안드로이드 앱입니다.**
+**말로 부탁하면 화면을 보고 스스로 판단해 대신 눌러 주고, 배우고 싶을 때는 누를 곳을 짚어 주는 안드로이드 자율비서입니다.**
 
 스마트폰이 어려운 분 곁에서 "여기를 눌러 보세요" 하고 알려 주는 도우미를 떠올리며 만들었습니다. 오픈소스 앱 [Joyride](https://github.com/fundotinc/joyride)를 고쳐, 본인의 Gemini API 키로 움직이게 했습니다.
 
@@ -24,7 +24,7 @@
 >
 > 이 소스는 있는 그대로 드리는 것이고, 쓰다가 생긴 문제를 책임지지 않습니다. 자세한 조건은 [LICENSE](LICENSE)에 있습니다.
 
-![제비 0.7.0 화면. 누를 곳은 파란 테두리로, 전송처럼 조심할 버튼은 주황색 테두리로 짚어 줍니다.](docs/images/preview.png)
+![제비 0.8.0 화면. 누를 곳은 파란 테두리로, 전송처럼 조심할 버튼은 주황색 테두리로 짚어 줍니다.](docs/images/preview.png)
 
 ## 할 수 있는 일
 
@@ -33,12 +33,27 @@
 - **조심할 버튼은 먼저 묻기:** 보내기, 결제, 삭제처럼 보이는 버튼은 누르기 전에 화면에서 물어봅니다.
 - **민감한 화면에서 멈추기:** 은행·카드·증권 앱, 계좌·카드·주민등록번호가 보이는 화면, 비밀번호를 넣는 동안에는 화면과 소리를 보내지 않고 멈춥니다.
 
+- **애매하면 되묻기:** 말이나 화면이 두 가지로 보이고 고르기에 따라 결과가 달라지면, 짐작하지 않고 묻게 했습니다.
+
+## 제비가 일하는 방식
+
+제비는 앱마다, 상황마다 정해 둔 순서대로 움직이지 않습니다. 어느 앱에서나 통하는 원칙 몇 가지를 주고, 나머지는 Gemini가 화면을 보고 스스로 정합니다.
+
+1. 부탁받은 일이 화면에서 확인될 때까지 이어 갑니다.
+2. 버튼 이름은 기억이나 짐작이 아니라 지금 화면에서 읽습니다.
+3. 사용자만 정할 수 있는 것이 빠졌거나 뜻이 애매하면 묻습니다.
+4. 뜻대로 안 되면 되풀이하지 않고 다른 길을 찾고, 길이 없으면 알립니다.
+
+**안전 규칙만은 Gemini의 판단에 맡기지 않습니다.** 민감한 화면에서 멈추기, 조심할 버튼 앞에서 묻기, 배우는 동안 누르지 않기, 한 부탁에 30번까지만 움직이기는 앱이 직접 막습니다. 그래도 놓치는 것이 있으니 위의 주의를 꼭 지켜 주세요.
+
 ## 어디까지 확인했나요
 
 | 확인한 것 | 아직 모르는 것 |
 |---|---|
 | 0.4.0까지의 누르기, 입력, 블루투스 소리는 만든 이의 휴대폰에서 써 보았습니다 | 다른 기종에서 잘 되는지 |
 | 0.5.0~0.8.0의 메뉴, 민감정보 막기, 배우기 모드는 가상 휴대폰과 가짜 Gemini로 시험했습니다 | 진짜 Gemini가 카카오톡 같은 앱에서 얼마나 잘 가르치는지, 진짜 은행 앱에서 잘 멈추는지 |
+| 0.7.0의 배우기 모드를 만든 이의 휴대폰에서 써 보고, 찾은 문제를 0.7.1에서 고쳤습니다 | 고친 뒤 실제 휴대폰에서 잘 이어지는지 |
+| 0.8.0에서 상황별 규칙을 줄이고 원칙으로 바꿨습니다. 가상 휴대폰 시험은 다시 통과했습니다 | 진짜 Gemini가 스스로 잘 판단하는지, 애매할 때 알맞게 되묻는지, 말이 많아지지 않는지 |
 | 제비의 답은 짧은 글로도 화면에 나옵니다 | 글로 부탁하는 칸은 아직 없고, 화면을 읽어 주는 토크백과 함께 써 보지 않았습니다 |
 
 자세한 시험 결과는 [docs/시험기록.md](docs/시험기록.md)에 있습니다.
@@ -90,7 +105,9 @@
 
 ## English
 
-**SWallow (제비, "jebi") is an experimental Android helper for people who find smartphones hard.** Ask in plain speech and it taps for you, or turn on learning mode and it points at the next place to press while you do the pressing yourself.
+**SWallow (제비, "jebi") is an experimental autonomous Android assistant for people who find smartphones hard.** Ask in plain speech and it looks at the screen, decides the next step and taps for you, or turn on learning mode and it points at the next place to press while you do the pressing yourself.
+
+It follows a few general principles instead of scripts for each app: carry the request through, read the screen instead of guessing, ask when something is unclear, and check the result. Safety rules are fixed in the app and are not left to the model.
 
 It is a modified version of [Joyride](https://github.com/fundotinc/joyride) that uses the Gemini Live API with your own key. The app has Korean and English screens; the documents are in Korean.
 
