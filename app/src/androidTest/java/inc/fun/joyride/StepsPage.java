@@ -108,12 +108,15 @@ public class StepsPage extends Activity {
         button(row, "흐린 버튼", "disabled", null).setEnabled(false);
         LinearLayout second = new LinearLayout(this);
         all.addView(second);
+        // The row above is full. What comes later has a row of its own, or it would stand outside the screen.
+        LinearLayout late = new LinearLayout(this);
+        all.addView(late);
         button(second, "전송", "sent", null).setOnClickListener(v -> saw("sent " + message.getText()));
         button(second, "정리", "tidy", () -> new AlertDialog.Builder(this).setMessage("사진 3장을 삭제할까요?")
             .setNegativeButton("취소", (d, w) -> saw("kept")).setPositiveButton("확인", (d, w) -> saw("deleted")).show());
         button(second, "천천히", "slow", null).setOnClickListener(v -> {
             saw("slow");
-            v.postDelayed(() -> button(second, "나왔어요", "came", null), 4000);
+            v.postDelayed(() -> button(late, "나왔어요", "came", null), 4000);
         });
         // It works, but like many apps it never tells Accessibility that it was pressed.
         TextView mute = new TextView(this);

@@ -212,6 +212,7 @@ if [ -d fake-new ] && [ "$1" = steps ]; then
     session new steps
     waitlog "did search" 90; pic steps-search 0
     waitlog "did same-words" 90; pic steps-page 0
+    waitlog "begin hold-no" 90; answer 27 hold-no
     waitlog "begin send-no" 150; answer 27 send-no
     waitlog "begin send-yes" 40; answer 73 send-yes
     waitlog "begin enter-no" 40; answer 27 enter-no

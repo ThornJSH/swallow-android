@@ -94,6 +94,8 @@ createServer((request, response) => {
       ['disabled', ['tap_text', {text:'흐린 버튼'}]],
       ['covered', ['tap_text', {text:'숨은 버튼'}]],
       ['missing', ['tap_text', {text:'없는 글자'}]],
+      // Holding "예약 취소", the wide button in the middle of the page. It asks like a tap does.
+      ['hold-no', ['long_press', {x:500, y:442}]],
       ['three-pages', row(tap('다음'), tap('다음'), tap('다음'))],
       ['wait-for', row(tap('천천히'), step('wait_for', '나왔어요'), tap('나왔어요'))],
       ['send-no', row(tap('메시지'), step('type', '안녕하세요'), step('back'), tap('전송'), tap('추가', {which:1}))],
@@ -220,6 +222,11 @@ createServer((request, response) => {
       await ask('type', {text});
       note('typed', text.length);
     }
+    // A number in two pieces. The first is only a short number, the second would complete it.
+    said('부탁해');
+    await ask('do_steps', {steps:[{action:'tap', text:'메시지'}, {action:'type', text:'110000', replace_all:true}]});
+    await ask('type', {text:'000000'});
+    note('typed', 'pieces');
     note('scene-over');
   }
   async function count(seconds) {
