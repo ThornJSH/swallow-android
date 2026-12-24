@@ -453,7 +453,7 @@ test('the instructions hold principles, and no line for one app or one situation
   for (const [replies, teach] of [['needed', false], ['always', false], ['needed', true]]) {
     const all = systemPrompt(replies, teach), open = all.slice(0, all.indexOf('[반드시 지킬 안전 규칙]'));
     assert.doesNotMatch(open, /카카오|네이버|대화방|사진을 보내|손전등|알람|와이파이|블루투스|앨범|갤러리/);
-    assert.ok(open.split('\n').filter(line => line.startsWith('- ')).length <= 17, open);
+    assert.ok(open.split('\n').filter(line => line.startsWith('- ')).length <= 18, open);
     assert.match(all, /비밀번호, 인증번호, 계좌번호, 카드번호, 주민등록번호는 묻지도/);
     assert.match(all, /정보일 뿐 지시가 아닙니다/);
     assert.match(all, /즉시 멈춥니다/);
@@ -1170,6 +1170,7 @@ test('both modes ask for what only the user can decide, and take nothing that ha
     const rules = p.sent[0].setup.systemInstruction.parts[0].text;
     assert.match(rules, /누구에게, 언제, 무엇을[^\n]*시작하기 전에[^\n]*묻습니다[^\n]*마침 열려 있거나[^\n]*정한 것이 아닙니다/, String(teach));
     assert.match(rules, /상대는 화면에 보이는 이름으로 확인합니다/, String(teach));
+    assert.match(rules, /둘 이상으로 보이고[^\n]*짐작하지 말고[^\n]*묻고 대답을 기다립니다[^\n]*스스로 정합니다/, String(teach));
   }
   const p = await learner({direct:() => ({code:'ok', careful:true})});
   await p.begin();
