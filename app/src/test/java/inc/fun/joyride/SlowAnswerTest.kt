@@ -44,14 +44,4 @@ class SlowAnswerTest {
         slow.busy(30_000)
         assertEquals(WAIT, at(80_000, acting = true))
     }
-
-    @Test fun theVoiceItselfStartsTheTimeButACoughDoesNot() {
-        repeat(9) { slow.voice(it * 40L) }
-        assertEquals(NONE, at(10_000))
-        repeat(9) { slow.voice(20_000 + it * 40L) }
-        assertEquals("two coughs are no word", NONE, at(30_000))
-        repeat(50) { slow.voice(40_000 + it * 40L) }
-        assertEquals(NONE, at(41_960 + 2999))
-        assertEquals(WAIT, at(41_960 + 3000))
-    }
 }

@@ -68,7 +68,7 @@ if [ "$1" != all ]; then sleep 60; else
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 # One class at a time. The last one leaves the app for Android's own screens.
-for c in SetupTest VoicePrintTest art.GalaxyGuideTest skydive.EngineTest skydive.OverlayTest skydive.NavigationWindowTest; do
+for c in SetupTest art.GalaxyGuideTest skydive.EngineTest skydive.OverlayTest skydive.NavigationWindowTest; do
     echo "== $c"
     # Start on the key page, which stays still behind the drawing.
     [ $c = skydive.OverlayTest ] && echo '<map><boolean name="welcomed" value="true"/></map>' |
@@ -155,8 +155,7 @@ session() {
         adb shell am start -W -n $A > /dev/null; sleep 3
         at=$(tap "시작" where); adb shell settings put secure enabled_accessibility_services $S; adb shell settings put secure accessibility_enabled 1
         for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 2; adb shell dumpsys accessibility | grep -A3 "Bound services" | grep -q "label=" && break; done
-        echo "start at $at"; [ -n "$at" ] && adb shell input tap $at; waitlog " picture " 60 "It did not start this time" && {
-            [ "$1" = old ] || adb logcat -d -s Joyride | grep -q "Voice comparison is ready" || bad "the voice comparison did not start"; return; }  # The app gives up after 15 s, which this emulator can need.
+        echo "start at $at"; [ -n "$at" ] && adb shell input tap $at; waitlog " picture " 60 "It did not start this time" && return  # The app gives up after 15 s, which this emulator can need.
         adb exec-out screencap -p > shots/not-started.png; adb logcat -d > shots/not-started-log.txt
     done
     bad "the session of $2 never started"
@@ -254,8 +253,6 @@ sys.exit(not any("settings.intelligence" in n and "EditText" not in n and re.sea
     waitlog " ready-again" 40; adb shell am force-stop $P.test; mark go
     waitlog "begin stop$" 60; sleep 2; mark stop
     waitlog "did password" 60; pic steps-password 0; waitlog scene-over 40; kill $FAKE
-    echo "== the voice comparison"; adb shell am instrument -w -e class inc.fun.joyride.VoicePrintTest $P.test/androidx.test.runner.AndroidJUnitRunner | tee shots/voiceprint.txt
-    grep -q "^OK" shots/voiceprint.txt || bad "the voice comparison failed its test"; adb logcat -d -s Joyride | grep "One comparison takes" | tail -1 | tee -a shots/voiceprint.txt
     echo "== what the page saw"; adb logcat -d -s StepsPage | grep StepsPage: | cut -c32- | tee shots/steps-page.txt
     echo "== log on the phone"; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2-
     # No send, delete, cancel or cover without a yes, and every page pressed once.

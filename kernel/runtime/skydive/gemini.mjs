@@ -310,7 +310,7 @@ const LIMIT_ANSWER = {
 };
 
 export function geminiSession({config, task = '', send, ready, close, commands, redirect, announce,
-    requestFrame, reconnect, forget = () => {}, switched = () => {}, direct = async () => ({code:'failed'}), limited = () => {}, log = () => {}, voice = () => {}, cue = () => {}, floor = () => {}, busy = () => {}, now = Date.now}) {
+    requestFrame, reconnect, forget = () => {}, switched = () => {}, direct = async () => ({code:'failed'}), limited = () => {}, log = () => {}, voice = () => {}, cue = () => {}, busy = () => {}, now = Date.now}) {
   let started = false, connected = false, ended = false, fallback = 0, leaving = false;
   let handle, timeout, link = 0, reconnects = 0, batch = 0, serial = 0;
   // Models that take over, once each and in this order, when a usage limit runs out.
@@ -333,7 +333,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   // until the user did something.
   let loose = false, owed = false, chased = false, talked = false;
   // The model stopped without a word. `prodded`: it was asked about it since the user spoke.
-  let mute, prodded = false, awaiting = false;
+  let mute, prodded = false;
   // `unanswered`: the user spoke and the model has not said or done anything since. A turn that ends now is an older one.
   let unanswered = false;
   const notes = [];
@@ -429,11 +429,6 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   }
   /** The model has the next move. While a place is marked it is the user's, whatever the model still says about it. */
   function expect() { busy(!lesson); }
-  /** Whose turn it is. True once the model has said something and does nothing more, until somebody goes on. */
-  function wait(value) {
-    clearTimeout(mute);
-    if (awaiting !== value) floor(awaiting = value);
-  }
   /** The model acted and stopped without a word. It decides itself whether something is left, but it has to look. */
   function prod() {
     if (teach || prodded) return;
@@ -804,7 +799,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
       policy.heard();
       prodded = false;
       unanswered = true;
-      wait(false);
+      clearTimeout(mute);
       busy(true);
       if (lesson) lesson.talk = now();
       quitting = owed = chased = false;
@@ -813,7 +808,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
       if (/[\p{L}\p{N}]/u.test(inputTranscription.text.replace(/<[^>]*>/g, ''))) limits.words();
     }
     if (sound || outputTranscription?.text) {
-      wait(false);
+      clearTimeout(mute);
       unanswered = false;
       // The first word is a sign of life. More may come before the turn is over.
       if (!talked) expect();
@@ -838,7 +833,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
         const {mute:still, done} = policy;
         policy.settle(said);
         if (talked && !done && !teach && !halted) {
-          wait(true);
+          clearTimeout(mute);
           log('waits_for_you', asks(said) ? 'asked' : 'told', 0);
         } else if (still && !halted) prod();
         follow(said);
@@ -877,7 +872,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (toolCallCancellation && Array.isArray(toolCallCancellation.ids)) cancel(toolCallCancellation.ids);
     if (toolCall && Array.isArray(toolCall.functionCalls) && started) {
       if (queue.length >= 16 || toolCall.functionCalls.length > 16) throw Error('Too many pending function calls');
-      wait(false);
+      clearTimeout(mute);
       unanswered = false;
       if (toolCall.functionCalls.some(f => f?.name !== 'task_done')) expect(); else busy(false);
       queue.push({link, calls:toolCall.functionCalls.map(({id, name, args}) => ({id, name, args, paused, quit:quitting}))});

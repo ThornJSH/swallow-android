@@ -27,32 +27,9 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
     private var audio: SoundRoute? = null
     @Volatile private var echoes = false
     private var microphone: VoiceInput? = null
-    /** The model said its sentence and it is the turn of the user, for a while. */
-    @Volatile private var awaitedUntil = 0L
-    /** Only the first voice goes to Gemini. Null when the user wants everybody to be heard. */
-    private val check = if (voice && settings.oneVoice) VoiceCheck(
-        open = { VoicePrint.open { owner.assets.open("voice/voiceprint.bin").use { it.readBytes() } } },
-        send = ::sound, speaking = { speaker?.speaking == true }, awaited = ::awaited,
-        report = { main.post { if (!closed) owner.voice(it) } }) else null
-    private fun awaited(): Boolean {
-        val now = SystemClock.uptimeMillis()
-        if (now >= awaitedUntil) return false
-        // The question is still being read out. The time to answer begins after it.
-        if (speaker?.speaking == true) { awaitedUntil = now + ANSWER_MS; return false }
-        return true
-    }
     private val slow = SlowAnswer()
     /** Whether the user has to be told that it takes a while. `asks`: the phone itself waits for the user. */
     fun slowness(asks: Boolean) = slow.at(SystemClock.uptimeMillis(), asks || paused || owner.shut || speaker?.speaking == true, acting)
-    val knowsVoice get() = check?.knows == true
-    fun otherVoice() { check?.again() }
-    /** How long the last speech was that did not go out, and one word for how close it came. */
-    fun lostVoice() = check?.let { (if (it.lostNearly) "nearly" else "held_back") to it.lostMs } ?: ("held_back" to 0L)
-    /** One plain line for the log on this phone. */
-    fun voiceLog(log: (String, String, Long) -> Unit) = check?.run {
-        if (slowestMs > 0) log("voice_compare", "ok", slowestMs)
-        if (refusedMs > 0) log("voice_total", "held_back", refusedMs)
-    }
     @Volatile private var speaker: VoiceOutput? = null
     @Volatile private var screen: GeminiScreen? = null
     @Volatile private var socket: GeminiSocket? = null
@@ -65,7 +42,6 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         captureFrame = { delay -> screen?.request(delay) },
         speechGate = { gate.apply(it) }, showCue = owner::cue, modelSwitched = owner::switched,
         runDirect = { name, params, done -> owner.direct(name, params, done = done) }, limitReached = owner::limited,
-        awaitAnswer = { awaitedUntil = if (it) SystemClock.uptimeMillis() + ANSWER_MS else 0 },
         showBusy = { if (it) slow.busy(SystemClock.uptimeMillis()) else slow.over() }, logAction = owner::log)
     /** As chosen when the session began. The end message names the same time. */
     val quietChoice = settings.quiet
@@ -145,13 +121,9 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         speaker?.flush()
     }
 
-    /** `loud`: somebody speaks in it, and it is not somebody else. */
-    private fun sound(pcm: ByteArray, loud: Boolean) {
-        if (loud) quiet.voice(SystemClock.uptimeMillis())
-        if (!ready || closed || paused || owner.shut || socket?.sendMedia(GeminiMessage.audio(pcm)) != true) return
-        usage.sent(pcm.size)
-        // Only of a known voice. Any other sound may be a door.
-        if (loud && knowsVoice && speaker?.speaking != true) slow.voice(SystemClock.uptimeMillis())
+    private fun sound(pcm: ByteArray) {
+        if (level.heard(pcm)) quiet.voice(SystemClock.uptimeMillis())
+        if (ready && !closed && !paused && !owner.shut && socket?.sendMedia(GeminiMessage.audio(pcm)) == true) usage.sent(pcm.size)
     }
 
     fun setRecording(enabled: Boolean, applied: () -> Unit) {
@@ -161,8 +133,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
                 if (enabled) microphone!!.start()
                 else {
                     microphone?.close()
-                    val end = { if (ready) socket?.send(GeminiMessage.AUDIO_END) }
-                    if (check != null) check.rest { end() } else end()
+                    if (ready) socket?.send(GeminiMessage.AUDIO_END)
                 }
                 main.post { if (!closed) applied() }
             } catch (_: Exception) { finish(text(R.string.end_microphone), "microphone") }
@@ -199,7 +170,6 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         val now = SystemClock.uptimeMillis()
         if (message.stopped) quiet.acted(now)
         if (message.lively) quiet.active(now)
-        if (message.understood) check?.understood()
         if (message.action) quiet.acting(now)
         if (message.interrupted) {
             gate.clear()
@@ -228,7 +198,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
             try {
                 if (closed) return@launch
                 if (replies != GeminiKey.Replies.TEXT) speaker = VoiceOutput()
-                microphone = VoiceInput(send = { if (check != null) check.hear(it) else sound(it, level.heard(it)) },
+                microphone = VoiceInput(send = ::sound,
                     hold = { (pauseWhileSpeaking || echoes) && speaker?.speaking == true },
                     failed = { finish(text(R.string.end_microphone), "microphone") })
                 audio = SoundRoute(owner, { speaker?.at }, { name, word -> owner.log(name, word) }) { pick, device ->
@@ -281,7 +251,6 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         ready = false
         speaker?.flush()
         microphone?.close()
-        check?.close()
         screen?.close()
         socket?.close()
         calls.close()
@@ -295,7 +264,5 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
     private companion object {
         const val MAX_MESSAGE = 8 * 1024 * 1024
         const val LEARNER_MS = 180_000L
-        /** Longer than it takes to think about a question. Later, whoever speaks may talk to somebody else again. */
-        const val ANSWER_MS = 20_000L
     }
 }

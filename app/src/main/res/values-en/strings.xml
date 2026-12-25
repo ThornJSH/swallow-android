@@ -41,7 +41,6 @@
     <string name="license_art">nOS setup pages (Apache 2.0)</string>
     <string name="license_libraries">Included libraries</string>
     <string name="license_engine">QuickJS, c-vector (MIT)</string>
-    <string name="license_voice">Comparing voices (3D-Speaker CAM++)</string>
     <string name="stock_app_info">App info</string>
     <string name="access_help_title">Did Android block it?</string>
     <string name="access_help">In App info, tap ⋮ and choose\n<b>Allow restricted settings</b>.</string>
@@ -73,11 +72,10 @@
     <string name="replies_text">Text only</string>
     <string name="replies_next">This applies from the next start.</string>
     <string name="pause_while_speaking">Mute microphone while AI speaks</string>
-    <string name="one_voice">Listen to the first voice only</string>
     <string name="need_browser">A web browser is required.</string>
     <string name="need_microphone">Allow microphone access to start a voice session.</string>
     <string name="privacy_title">Privacy and safety</string>
-    <string name="privacy_text">• From Start to Stop, pictures of your screen (about one per second) and microphone audio are sent to the Google Gemini API. This app stores neither.\n\n• While “Listen to the first voice only” is on, the first voice is described with numbers that stay in the memory of this phone and are erased at the end. Other voices are held back, but not perfectly: short words, people talking at once and similar voices can still be sent.\n\n• Content sent with a free tier key is used to improve Google\'s products and may be reviewed by people. Google says not to send sensitive, confidential or personal information to its free services. It says content from a project with billing is not used to improve its products.\n\n• Don\'t use it on member lists, counseling records, messages or banking screens. Names and text in notifications are sent too.\n\n• The phone asks you again before pressing a button that looks like it sends, pays or deletes. It may not recognize picture buttons without text, so keep an eye on the screen.\n\n• Pictures, sound and control stop in bank, card and investment apps, where account, card or ID numbers show, and while you enter a password. Some things can be missed, such as numbers inside images. Choose the apps and what to do under More → Private information. Pictures and control also stop on permission windows.\n\n• Touching the screen is meant to stop the current action. To end for certain, tap the notification or tap Stop in the app.</string>
+    <string name="privacy_text">• From Start to Stop, pictures of your screen (about one per second) and microphone audio are sent to the Google Gemini API. This app stores neither.\n\n• Content sent with a free tier key is used to improve Google\'s products and may be reviewed by people. Google says not to send sensitive, confidential or personal information to its free services. It says content from a project with billing is not used to improve its products.\n\n• Don\'t use it on member lists, counseling records, messages or banking screens. Names and text in notifications are sent too.\n\n• The phone asks you again before pressing a button that looks like it sends, pays or deletes. It may not recognize picture buttons without text, so keep an eye on the screen.\n\n• Pictures, sound and control stop in bank, card and investment apps, where account, card or ID numbers show, and while you enter a password. Some things can be missed, such as numbers inside images. Choose the apps and what to do under More → Private information. Pictures and control also stop on permission windows.\n\n• Touching the screen is meant to stop the current action. To end for certain, tap the notification or tap Stop in the app.</string>
 
     <string name="widget_name">Start SWallow</string>
     <string name="widget_description">Start controlling your phone by voice.</string>
@@ -173,7 +171,6 @@
     <string name="log_end_session">Asked to end</string>
     <string name="log_result_ok">done</string>
     <string name="log_result_failed">failed</string>
-    <string name="log_result_held_back">not sent</string>
     <string name="log_result_invalid">invalid request</string>
     <string name="log_result_not_found">not found</string>
     <string name="log_result_changed">not done, the screen changed</string>
@@ -246,19 +243,14 @@
     <string name="menu_resume">Resume</string>
     <string name="menu_erase">Clear drawings</string>
     <string name="menu_end">End</string>
-    <string name="menu_voice">Listen to another voice</string>
     <string name="session_paused">Paused</string>
     <string name="paused_now">Paused. No screen or sound is sent. Press the swallow to resume.</string>
     <string name="resumed_now">Resumed.</string>
     <string name="stopped_now">Stopped. Say what to do next.</string>
     <string name="muted_now">Microphone off. Press the swallow to turn it on again.</string>
     <string name="unmuted_now">Microphone on.</string>
-    <string name="voice_learned">I will listen to this voice only. Press the swallow to change it.</string>
-    <string name="voice_other">That sounded like another voice, so I did not listen. Say it again, or press the swallow and choose “Listen to another voice”.</string>
     <string name="slow_wait">One moment, please. I am working on it.</string>
     <string name="slow_again">There is no answer yet. Please say it again.</string>
-    <string name="voice_again">I will listen to the voice that speaks next.</string>
-    <string name="voice_missing">This phone can\'t tell voices apart, so I listen to everybody.</string>
     <string name="usage_title">Usage</string>
     <string name="usage_today">[Today]</string>
     <string name="usage_time">Time used: %1$s</string>
@@ -323,11 +315,6 @@
     <string name="log_point_to">Showed where to press</string>
     <string name="log_start_learning">Turn on learning mode</string>
     <string name="log_teach_on">Learning mode on</string>
-    <string name="log_voice_learned">First voice remembered</string>
-    <string name="log_voice_again">Listen to another voice</string>
-    <string name="log_voice_others">Other voices</string>
-    <string name="log_voice_total">Other voices (all)</string>
-    <string name="log_result_nearly">Close, but not sent</string>
     <string name="log_waits_for_you">Spoke and waits for you</string>
     <string name="log_result_asked">Asked</string>
     <string name="log_result_told">Told</string>
@@ -335,7 +322,6 @@
     <string name="log_result_wait">asked you to wait</string>
     <string name="log_result_again">asked you to say it again</string>
     <string name="log_silent_stop">Stopped without a word, checked again</string>
-    <string name="log_voice_compare">Comparing voices</string>
     <string name="log_teach_off">Learning mode off</string>
     <string name="log_user_touch">Pressed by the user</string>
     <string name="log_result_teaching">not pressed, learning mode</string>

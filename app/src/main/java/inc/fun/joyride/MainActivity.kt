@@ -300,7 +300,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showLicenses() {
         val files = listOf(R.string.license_joyride to "joyride", R.string.license_libraries to "libraries",
-            R.string.license_engine to "engine", R.string.license_voice to "voiceprint", R.string.license_art to "nos-setup", R.string.license_apache to "apache-2.0")
+            R.string.license_engine to "engine", R.string.license_art to "nos-setup", R.string.license_apache to "apache-2.0")
         dialog = AlertDialog.Builder(this).setTitle(R.string.licenses)
             .setItems(files.map { getString(it.first) }.toTypedArray()) { _, index ->
                 val (title, file) = files[index]
@@ -351,9 +351,12 @@ class MainActivity : ComponentActivity() {
     private fun showLog() {
         val log = ActionLog(this)
         val time = java.text.SimpleDateFormat("M/d HH:mm:ss", resources.configuration.locales[0])
-        val lines = log.read().map { getString(R.string.log_line, time.format(java.util.Date(it.time)),
-            LogWords.name(it.name)?.let(::getString) ?: it.name, LogWords.result(it.name, it.code, ::getString)) +
-            if (it.ms < 1000 || it.name.startsWith("session_")) "" else getString(R.string.log_took, it.ms / 1000f) }
+        val lines = log.read().mapNotNull {
+            // Something that only an older version did has no name any more and is left out.
+            val name = LogWords.name(it.name) ?: return@mapNotNull null
+            getString(R.string.log_line, time.format(java.util.Date(it.time)), getString(name), LogWords.result(it.name, it.code, ::getString)) +
+                if (it.ms < 1000 || it.name.startsWith("session_")) "" else getString(R.string.log_took, it.ms / 1000f)
+        }
         val text = if (lines.isEmpty()) getString(R.string.log_empty) else lines.joinToString("\n")
         val phone = getString(R.string.log_phone, packageManager.getPackageInfo(packageName, 0).versionName, android.os.Build.MODEL, android.os.Build.VERSION.RELEASE)
         dialog = AlertDialog.Builder(this).setTitle(R.string.log_title).setMessage(getString(R.string.log_note) + "\n" + phone + "\n\n" + text)
@@ -592,11 +595,6 @@ class MainActivity : ComponentActivity() {
             chooseReplies()
             true
         }
-        options.menu.add(R.string.one_voice).setCheckable(true).setChecked(gemini.oneVoice)
-            .setOnMenuItemClickListener {
-                gemini.oneVoice = !gemini.oneVoice
-                true
-            }
         options.menu.add(R.string.pause_while_speaking).setCheckable(true).setChecked(gemini.pauseWhileSpeaking)
             .setOnMenuItemClickListener {
                 gemini.pauseWhileSpeaking = !gemini.pauseWhileSpeaking

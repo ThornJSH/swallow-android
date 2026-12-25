@@ -13,8 +13,6 @@ internal class GeminiMessage(text: String) {
     val interrupted: Boolean
     /** Somebody said something, or the model started or cancelled an action. */
     val lively: Boolean
-    /** Gemini wrote down what somebody said, or acts on it. */
-    val understood: Boolean
     /** The model asked for an action and waits for its result. */
     val action: Boolean
     /** What was going on is over, so no result may follow. */
@@ -43,7 +41,6 @@ internal class GeminiMessage(text: String) {
             .replace(Regex("<[^>]*>"), "").any(Char::isLetterOrDigit)
         action = body.optJSONObject("toolCall") != null
         stopped = interrupted || body.has("toolCallCancellation")
-        understood = action || words("inputTranscription")
         lively = action || stopped || (parts?.length() ?: 0) > 0 ||
             words("inputTranscription") || words("outputTranscription")
         content?.remove("modelTurn")

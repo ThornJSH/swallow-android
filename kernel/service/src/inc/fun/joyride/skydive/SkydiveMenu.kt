@@ -30,7 +30,6 @@ internal enum class MenuChoice(val words: Int, val icon: Int) {
     RESUME(R.string.menu_resume, R.drawable.menu_resume),
     MUTE(R.string.mute_microphone, R.drawable.menu_mic_off),
     UNMUTE(R.string.unmute_microphone, R.drawable.menu_mic),
-    VOICE(R.string.menu_voice, R.drawable.menu_voice),
     ERASE(R.string.menu_erase, R.drawable.menu_erase),
     SHOW(R.string.menu_show, R.drawable.menu_show),
     TEACH(R.string.menu_teach, R.drawable.menu_teach),
@@ -39,15 +38,13 @@ internal enum class MenuChoice(val words: Int, val icon: Int) {
 
     companion object {
         /** Only what makes sense now. `muted` is null when the session has no microphone. `shut` is true while the
-         * screen holds something private, and `mayShow` when the user wants to decide about that. `voiceKnown`:
-         * only one voice is heard, so there has to be a way to choose another. */
+         * screen holds something private, and `mayShow` when the user wants to decide about that. */
         fun now(connected: Boolean, paused: Boolean, acting: Boolean, muted: Boolean?, drawn: Boolean, shut: Boolean = false, mayShow: Boolean = false,
-            teaching: Boolean? = null, voiceKnown: Boolean = false) =
+            teaching: Boolean? = null) =
             if (paused) listOf(RESUME, END) else if (shut) (if (mayShow) listOf(SHOW, END) else listOf(END)) else buildList {
                 if (connected && acting) add(STOP)
                 if (connected) add(PAUSE)
                 if (muted != null) add(if (muted) UNMUTE else MUTE)
-                if (connected && muted == false && voiceKnown) add(VOICE)
                 if (drawn) add(ERASE)
                 if (connected && teaching != null) add(if (teaching) HELP else TEACH)
                 add(END)

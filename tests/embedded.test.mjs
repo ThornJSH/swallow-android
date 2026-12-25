@@ -19,7 +19,7 @@ test('the joined program runs a whole session through its native bridge', async 
     randomUUID:() => 'id' + ++serial, takeMessage:() => message, activate:() => { active++; },
     endCall:code => ends.push(code), sendMessage:text => sent.push(JSON.parse(text)), reopen() {},
     modelSwitched() {}, limitReached:kind => limits.push(kind), logAction:(...entry) => logged.push(entry),
-    runDirect:(id, name, args) => directs.push({id, name, args:JSON.parse(args)}), speechGate:state => gates.push(state), showCue:kind => cues.push(kind), awaitAnswer(value) { assert.equal(typeof value, 'boolean'); }, showBusy(value) { assert.equal(typeof value, 'boolean'); },
+    runDirect:(id, name, args) => directs.push({id, name, args:JSON.parse(args)}), speechGate:state => gates.push(state), showCue:kind => cues.push(kind), showBusy(value) { assert.equal(typeof value, 'boolean'); },
     captureFrame:ms => captures.push(ms), alarm:(id, ms) => timers.set(id, ms), cancelAlarm:id => timers.delete(id),
     dispatch:(id, method, params) => dispatched.push({id, method, params:JSON.parse(params)}),
   });
@@ -63,7 +63,7 @@ test('the joined program points at a place and goes on when the user pressed it'
   const sent = [], ends = [], captures = [], directs = [], logged = [], timers = new Map();
   const context = vm.createContext({
     randomUUID:() => 'id' + ++serial, takeMessage:() => message, activate() {}, endCall:code => ends.push(code), sendMessage:text => sent.push(JSON.parse(text)),
-    reopen() {}, modelSwitched() {}, limitReached() {}, logAction(...entry) { assert.deepEqual(entry.map(part => typeof part), ['string', 'string', 'number']); logged.push(entry); }, speechGate() {}, showCue() {}, awaitAnswer() {}, showBusy() {}, captureFrame:ms => captures.push(ms),
+    reopen() {}, modelSwitched() {}, limitReached() {}, logAction(...entry) { assert.deepEqual(entry.map(part => typeof part), ['string', 'string', 'number']); logged.push(entry); }, speechGate() {}, showCue() {}, showBusy() {}, captureFrame:ms => captures.push(ms),
     runDirect:(id, name, args) => directs.push({id, name, args:JSON.parse(args)}), alarm:(id, ms) => timers.set(id, ms), cancelAlarm:id => timers.delete(id), dispatch() {},
   });
   vm.runInContext(source, context);

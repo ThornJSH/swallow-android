@@ -45,7 +45,6 @@
     <string name="license_art">설정 화면 nOS setup (Apache 2.0)</string>
     <string name="license_libraries">함께 들어간 라이브러리</string>
     <string name="license_engine">QuickJS, c-vector (MIT)</string>
-    <string name="license_voice">목소리 비교 (3D-Speaker CAM++)</string>
     <string name="license_apache" translatable="false">Apache License 2.0</string>
     <string name="stock_app_info">앱 정보</string>
     <string name="access_help_title">안드로이드가 막았나요?</string>
@@ -79,11 +78,10 @@
     <string name="replies_text">글자로만</string>
     <string name="replies_next">다음에 시작할 때부터 적용돼요.</string>
     <string name="pause_while_speaking">AI가 말할 때 마이크 끄기</string>
-    <string name="one_voice">처음 목소리만 듣기</string>
     <string name="need_browser">웹 브라우저가 필요해요.</string>
     <string name="need_microphone">음성으로 쓰려면 마이크 권한을 허용해 주세요.</string>
     <string name="privacy_title">개인정보와 안전</string>
-    <string name="privacy_text">• 시작부터 멈춤까지 화면 사진(1초에 한 장 정도)과 마이크 소리가 Google Gemini API로 전송됩니다. 이 앱은 사진과 소리를 저장하지 않습니다.\n\n• 처음 목소리만 듣기를 켜 두면, 처음 말한 사람의 목소리 특징을 숫자로 바꿔 휴대폰의 메모리에만 두고 끝나면 지웁니다. 다른 목소리는 보내지 않으려고 하지만 완전히 거르지는 못합니다. 짧은 말, 동시에 하는 말, 비슷한 목소리는 섞여 전송될 수 있습니다.\n\n• 무료 등급 키로 보낸 내용은 Google의 제품 개선에 쓰이고 사람이 검토할 수 있습니다. Google은 무료 서비스에 민감하거나 비밀이거나 개인적인 정보를 보내지 말라고 안내합니다. 결제가 연결된 유료 프로젝트의 키는 제품 개선에 쓰지 않는다고 안내합니다.\n\n• 회원 명단, 상담 기록, 문자, 은행 화면에서는 켜지 마세요. 알림에 뜬 이름과 내용도 함께 전송됩니다.\n\n• 보내기, 결제, 삭제처럼 보이는 버튼은 누르기 전에 화면에서 한 번 더 묻습니다. 글자가 없는 그림 버튼은 알아보지 못할 수 있으니 화면을 지켜봐 주세요.\n\n• 은행·카드·증권 앱, 계좌·카드·주민등록번호가 보이는 화면, 비밀번호를 넣는 동안에는 화면과 소리 전송, 조작이 멈춥니다. 그림 속 번호처럼 알아보지 못하는 것도 있습니다. 더 보기 → 민감정보에서 막을 앱과 방법을 고를 수 있습니다. 권한 허용 창에서는 화면 전송과 조작이 멈춥니다.\n\n• 화면을 직접 만지면 하던 동작을 멈추게 되어 있지만, 확실히 끝내려면 알림을 누르거나 앱에서 멈춤을 누르세요.</string>
+    <string name="privacy_text">• 시작부터 멈춤까지 화면 사진(1초에 한 장 정도)과 마이크 소리가 Google Gemini API로 전송됩니다. 이 앱은 사진과 소리를 저장하지 않습니다.\n\n• 무료 등급 키로 보낸 내용은 Google의 제품 개선에 쓰이고 사람이 검토할 수 있습니다. Google은 무료 서비스에 민감하거나 비밀이거나 개인적인 정보를 보내지 말라고 안내합니다. 결제가 연결된 유료 프로젝트의 키는 제품 개선에 쓰지 않는다고 안내합니다.\n\n• 회원 명단, 상담 기록, 문자, 은행 화면에서는 켜지 마세요. 알림에 뜬 이름과 내용도 함께 전송됩니다.\n\n• 보내기, 결제, 삭제처럼 보이는 버튼은 누르기 전에 화면에서 한 번 더 묻습니다. 글자가 없는 그림 버튼은 알아보지 못할 수 있으니 화면을 지켜봐 주세요.\n\n• 은행·카드·증권 앱, 계좌·카드·주민등록번호가 보이는 화면, 비밀번호를 넣는 동안에는 화면과 소리 전송, 조작이 멈춥니다. 그림 속 번호처럼 알아보지 못하는 것도 있습니다. 더 보기 → 민감정보에서 막을 앱과 방법을 고를 수 있습니다. 권한 허용 창에서는 화면 전송과 조작이 멈춥니다.\n\n• 화면을 직접 만지면 하던 동작을 멈추게 되어 있지만, 확실히 끝내려면 알림을 누르거나 앱에서 멈춤을 누르세요.</string>
 
     <!-- 위젯과 빠른 설정 -->
     <string name="widget_name">제비 시작</string>
@@ -181,7 +179,6 @@
     <string name="log_end_session">끝내기 요청</string>
     <string name="log_result_ok">됨</string>
     <string name="log_result_failed">안 됨</string>
-    <string name="log_result_held_back">보내지 않음</string>
     <string name="log_result_invalid">잘못된 요청</string>
     <string name="log_result_not_found">찾지 못함</string>
     <string name="log_result_changed">화면이 바뀌어 누르지 않음</string>
@@ -254,19 +251,14 @@
     <string name="menu_resume">다시 시작</string>
     <string name="menu_erase">화면 그림 지우기</string>
     <string name="menu_end">종료</string>
-    <string name="menu_voice">다른 목소리로 바꾸기</string>
     <string name="session_paused">일시정지 중</string>
     <string name="paused_now">일시정지했어요. 화면과 소리를 보내지 않아요. 제비를 누르면 다시 시작할 수 있어요.</string>
     <string name="resumed_now">다시 시작했어요.</string>
     <string name="stopped_now">하던 동작을 멈췄어요. 다음 할 일을 말해 주세요.</string>
     <string name="muted_now">마이크를 껐어요. 제비를 누르면 다시 켤 수 있어요.</string>
     <string name="unmuted_now">마이크를 켰어요.</string>
-    <string name="voice_learned">이제 이 목소리만 들을게요. 바꾸려면 제비를 누르세요.</string>
-    <string name="voice_other">다른 목소리로 들려서 듣지 않았어요. 한 번 더 말하거나, 제비를 누르고 ‘다른 목소리로 바꾸기’를 고르세요.</string>
     <string name="slow_wait">잠시만 기다려 주세요. 제비가 하고 있어요.</string>
     <string name="slow_again">아직 답이 없어요. 한 번 더 말해 주세요.</string>
-    <string name="voice_again">다음에 말하는 목소리를 들을게요.</string>
-    <string name="voice_missing">이 휴대폰에서는 목소리를 구별하지 못해서 모든 목소리를 들어요.</string>
     <string name="usage_title">사용량</string>
     <string name="usage_today">[오늘]</string>
     <string name="usage_time">쓴 시간: %1$s</string>
@@ -331,11 +323,6 @@
     <string name="log_point_to">누를 곳 짚기</string>
     <string name="log_start_learning">배우기 모드 켜기</string>
     <string name="log_teach_on">배우기 모드 켬</string>
-    <string name="log_voice_learned">처음 목소리 기억함</string>
-    <string name="log_voice_again">다른 목소리로 바꾸기</string>
-    <string name="log_voice_others">다른 목소리</string>
-    <string name="log_voice_total">다른 목소리(모두)</string>
-    <string name="log_result_nearly">비슷했지만 보내지 않음</string>
     <string name="log_waits_for_you">제비가 말하고 기다림</string>
     <string name="log_result_asked">물어봄</string>
     <string name="log_result_told">말함</string>
@@ -343,7 +330,6 @@
     <string name="log_result_wait">기다려 달라고 함</string>
     <string name="log_result_again">다시 말해 달라고 함</string>
     <string name="log_silent_stop">말없이 멈춰서 다시 확인함</string>
-    <string name="log_voice_compare">목소리 비교</string>
     <string name="log_teach_off">배우기 모드 끔</string>
     <string name="log_user_touch">직접 누름</string>
     <string name="log_result_teaching">배우기 모드라 누르지 않음</string>

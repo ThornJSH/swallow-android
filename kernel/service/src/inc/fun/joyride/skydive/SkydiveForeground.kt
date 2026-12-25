@@ -170,8 +170,7 @@ class SkydiveForeground : android.app.Service() {
     }
     private fun menu() = getString(if (teaching) R.string.menu_note_teach else R.string.menu_note, UsageWords.time(this, peer?.usage?.spentMs() ?: 0)) to
         MenuChoice.now(joined, paused, peer?.acting == true || controls?.thinking == true || lesson?.active == true, muted, controls?.drawn == true,
-            shut, guard.asks && shield?.kind != PrivateWords.Kind.PASSWORD, teaching,
-            peer?.knowsVoice == true)
+            shut, guard.asks && shield?.kind != PrivateWords.Kind.PASSWORD, teaching)
     private fun chosen(choice: MenuChoice) {
         if (active !== this) return
         when (choice) {
@@ -191,30 +190,11 @@ class SkydiveForeground : android.app.Service() {
                 setMicrophoneMuted(choice == MenuChoice.MUTE)
                 controls?.announce(getString(if (choice == MenuChoice.MUTE) R.string.muted_now else R.string.unmuted_now))
             }
-            MenuChoice.VOICE -> {
-                log("voice_again", "ok")
-                peer?.otherVoice()
-                controls?.announce(getString(R.string.voice_again))
-            }
             MenuChoice.ERASE -> controls?.erase()
             MenuChoice.SHOW -> letSee()
             MenuChoice.TEACH -> setTeaching(true)
             MenuChoice.HELP -> setTeaching(false)
             MenuChoice.END -> end()
-        }
-    }
-
-    /** What became of listening to one voice only. */
-    internal fun voice(report: VoiceCheck.Report) {
-        if (active !== this) return
-        when (report) {
-            VoiceCheck.Report.READY -> Log.i("Joyride", "Voice comparison is ready")
-            VoiceCheck.Report.LEARNED -> { log("voice_learned", "ok"); controls?.announce(getString(R.string.voice_learned)) }
-            VoiceCheck.Report.OTHER -> {
-                peer?.lostVoice()?.let { (word, ms) -> log("voice_others", word, ms) }
-                controls?.announce(getString(R.string.voice_other))
-            }
-            VoiceCheck.Report.MISSING -> { log("voice_compare", "failed"); controls?.announce(getString(R.string.voice_missing)) }
         }
     }
 
@@ -612,7 +592,6 @@ class SkydiveForeground : android.app.Service() {
         steps?.close()
         confirm?.close()
         saveUsage(last = true)
-        peer?.voiceLog(::log)
         peer?.close()
         val pillShown = try {
             timedOut && reason != null && controls?.showEndPill(reason) == true

@@ -20,9 +20,6 @@ class MenuTest {
         assertEquals(listOf(PAUSE, MUTE, TEACH, END), MenuChoice.now(true, false, false, false, false, teaching = false))
         assertEquals(listOf(STOP, PAUSE, MUTE, HELP, END), MenuChoice.now(true, false, true, false, false, teaching = true))
         assertEquals(listOf(RESUME, END), MenuChoice.now(true, true, false, false, false, teaching = true))
-        assertEquals(listOf(PAUSE, MUTE, VOICE, TEACH, END), MenuChoice.now(true, false, false, false, false, teaching = false, voiceKnown = true))
-        assertEquals(listOf(PAUSE, UNMUTE, END), MenuChoice.now(true, false, false, true, false, voiceKnown = true))
-        assertEquals(listOf(END), MenuChoice.now(true, false, false, false, false, shut = true, voiceKnown = true))
     }
 
     @Test fun theMenuStaysWholeOnTheScreen() {
