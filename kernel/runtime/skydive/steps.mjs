@@ -60,6 +60,7 @@ export function stepPlan(name, args) {
 
 const stepProblems = {
   not_found:'These words are not on the screen now. Look at the new picture. Use the exact words, scroll, or use click.',
+  unsettled:'The page was still loading or changing when the phone stopped looking, and these words had not come yet. Look at the new picture. If it still loads, use wait. If it is ready, use the exact words, scroll, or use click.',
   several:'More than one place has these words. Call it again with "which", or use click.',
   offscreen:'It is on this page but outside the visible part. Scroll to it first.',
   covered:'Something lies over it, for example the keyboard or a dialog. Close that first.',
@@ -75,7 +76,7 @@ const stepProblems = {
 };
 /** Why a step was not done, in words for the model, and the one word for the log. */
 export function stepProblem(code) {
-  return Object.hasOwn(stepProblems, code ?? '') ? {code:code === 'no_app' ? 'not_found' : code, why:stepProblems[code]}
+  return Object.hasOwn(stepProblems, code ?? '') ? {code:code === 'no_app' || code === 'unsettled' ? 'not_found' : code, why:stepProblems[code]}
     : {code:'failed', why:'The phone could not do it.'};
 }
 /** What a failed step says about the ones before it. */

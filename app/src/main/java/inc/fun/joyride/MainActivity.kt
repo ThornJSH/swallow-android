@@ -300,7 +300,7 @@ class MainActivity : ComponentActivity() {
 
     private fun showLicenses() {
         val files = listOf(R.string.license_joyride to "joyride", R.string.license_libraries to "libraries",
-            R.string.license_engine to "engine", R.string.license_art to "nos-setup", R.string.license_apache to "apache-2.0")
+            R.string.license_engine to "engine", R.string.license_voice to "voiceprint", R.string.license_art to "nos-setup", R.string.license_apache to "apache-2.0")
         dialog = AlertDialog.Builder(this).setTitle(R.string.licenses)
             .setItems(files.map { getString(it.first) }.toTypedArray()) { _, index ->
                 val (title, file) = files[index]
@@ -592,6 +592,11 @@ class MainActivity : ComponentActivity() {
             chooseReplies()
             true
         }
+        options.menu.add(R.string.one_voice).setCheckable(true).setChecked(gemini.oneVoice)
+            .setOnMenuItemClickListener {
+                gemini.oneVoice = !gemini.oneVoice
+                true
+            }
         options.menu.add(R.string.pause_while_speaking).setCheckable(true).setChecked(gemini.pauseWhileSpeaking)
             .setOnMenuItemClickListener {
                 gemini.pauseWhileSpeaking = !gemini.pauseWhileSpeaking

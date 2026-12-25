@@ -83,6 +83,7 @@ createServer((request, response) => {
     const row = (...list) => ['do_steps', {steps:list}];
     const step = (action, text, more) => ({action, ...(text && {text}), ...more});
     const tap = (text, more) => step('tap', text, more);
+    // What each of these has to answer stands in phone-verdict.mjs. A word alone waits for phone-check.sh to go on.
     const each = [
       ['search', row(step('open_app', '시험 화면'), tap('검색어 입력'), step('type', '부산 날씨'), step('enter'))],
       ['search-again', row(tap('검색어 입력'), step('type', '내일'), step('enter'))],
@@ -108,12 +109,28 @@ createServer((request, response) => {
       ['settings', row(step('open_app', '설정'), tap('네트워크 및 인터넷'), tap('인터넷'))],
       ['settings-back', row(step('back'), step('back'))],
       ['settings-search', row(tap('검색'), step('type', '글꼴'), tap('글꼴', {which:1}))],
+      // A page of its own for what comes late: after the 5 s that a step usually waits, and beside something that never stands still.
+      'ready-late',
+      ['late-turning', row(tap('돌아가는 찾기'), tap('찾은 사진'))],
+      ['late-growing', row(tap('쌓이는 찾기'), tap('쌓인 사진'))],
+      ['never-still', row(tap('광고 켜기'), tap('없는 글자'))],
+      ['beside-moving', ['tap_text', {text:'찾은 사진'}]],
+      // The user says "그만" in the longer wait.
+      ['stop-late', row(tap('찾은 사진'), tap('없는 글자'))],
+      'ready-again',
       ['page-again', row(step('open_app', '시험 화면'))],
       ['stop', row(step('wait_for', '없는 글자'), tap('추가', {which:1}))],
       // The page is protected from here on.
       ['password', row(tap('로그인'), tap('비밀번호'), step('type', 'abcd'))],
     ];
-    for (const [name, [call, args]] of each) {
+    for (const scene of each) {
+      if (typeof scene === 'string') {
+        const turn = new Promise(resolve => { go = resolve; });
+        note(scene);
+        await turn;
+        continue;
+      }
+      const [name, [call, args]] = scene;
       said('부탁해');
       note('begin', name);
       await ask(call, args);

@@ -27,6 +27,17 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
     private var audio: SoundRoute? = null
     @Volatile private var echoes = false
     private var microphone: VoiceInput? = null
+    /** Only the first voice goes to Gemini. Null when the user wants everybody to be heard. */
+    private val check = if (voice && settings.oneVoice) VoiceCheck(
+        open = { VoicePrint.open { owner.assets.open("voice/voiceprint.bin").use { it.readBytes() } } },
+        send = ::sound, speaking = { speaker?.speaking == true }, report = { main.post { if (!closed) owner.voice(it) } }) else null
+    val knowsVoice get() = check?.knows == true
+    fun otherVoice() { check?.again() }
+    /** One plain line for the log on this phone. */
+    fun voiceLog(log: (String, String, Long) -> Unit) = check?.run {
+        if (slowestMs > 0) log("voice_compare", "ok", slowestMs)
+        if (refusedMs > 0) log("voice_others", "held_back", refusedMs)
+    }
     @Volatile private var speaker: VoiceOutput? = null
     @Volatile private var screen: GeminiScreen? = null
     @Volatile private var socket: GeminiSocket? = null
@@ -117,6 +128,12 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         speaker?.flush()
     }
 
+    /** `loud`: somebody speaks in it, and it is not somebody else. */
+    private fun sound(pcm: ByteArray, loud: Boolean) {
+        if (loud) quiet.voice(SystemClock.uptimeMillis())
+        if (ready && !closed && !paused && !owner.shut && socket?.sendMedia(GeminiMessage.audio(pcm)) == true) usage.sent(pcm.size)
+    }
+
     fun setRecording(enabled: Boolean, applied: () -> Unit) {
         scope.launch {
             if (closed || !voice || (enabled && (owner.muted != false || paused || owner.shut))) return@launch
@@ -124,7 +141,8 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
                 if (enabled) microphone!!.start()
                 else {
                     microphone?.close()
-                    if (ready) socket?.send(GeminiMessage.AUDIO_END)
+                    val end = { if (ready) socket?.send(GeminiMessage.AUDIO_END) }
+                    if (check != null) check.rest { end() } else end()
                 }
                 main.post { if (!closed) applied() }
             } catch (_: Exception) { finish(text(R.string.end_microphone), "microphone") }
@@ -161,6 +179,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         val now = SystemClock.uptimeMillis()
         if (message.stopped) quiet.acted(now)
         if (message.lively) quiet.active(now)
+        if (message.understood) check?.understood()
         if (message.action) quiet.acting(now)
         if (message.interrupted) {
             gate.clear()
@@ -189,10 +208,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
             try {
                 if (closed) return@launch
                 if (replies != GeminiKey.Replies.TEXT) speaker = VoiceOutput()
-                microphone = VoiceInput(send = {
-                        if (level.heard(it)) quiet.voice(SystemClock.uptimeMillis())
-                        if (ready && !closed && !paused && !owner.shut && socket?.sendMedia(GeminiMessage.audio(it)) == true) usage.sent(it.size)
-                    },
+                microphone = VoiceInput(send = { if (check != null) check.hear(it) else sound(it, level.heard(it)) },
                     hold = { (pauseWhileSpeaking || echoes) && speaker?.speaking == true },
                     failed = { finish(text(R.string.end_microphone), "microphone") })
                 audio = SoundRoute(owner, { speaker?.at }, { name, word -> owner.log(name, word) }) { pick, device ->
@@ -245,6 +261,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         ready = false
         speaker?.flush()
         microphone?.close()
+        check?.close()
         screen?.close()
         socket?.close()
         calls.close()

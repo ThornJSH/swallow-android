@@ -4,6 +4,11 @@ P=app.swallow.debug
 A=$P/inc.fun.joyride.MainActivity
 S=$P/inc.fun.joyride.skydive.SkydiveWindows
 mkdir -p shots
+# Whatever is wrong is written down here. The part goes on, so that one run shows everything, and fails at the end.
+: > shots/failed.txt
+bad() { echo "FAILED: $*"; echo "$*" >> shots/failed.txt; }
+same() { [ "$2" = "$3" ] || bad "$1: \"$2\" instead of \"$3\""; }
+over() { [ -s shots/failed.txt ] || { echo "== $1 PASSED"; exit 0; }; echo "== $1 FAILED"; cat shots/failed.txt; exit 1; }
 shot() { sleep "${2:-2}"; adb exec-out screencap -p > "shots/$1.png"; adb exec-out uiautomator dump /dev/tty > "shots/$1.xml" 2>/dev/null; }
 # Presses the first thing whose text or description matches.
 tap() {
@@ -16,8 +21,10 @@ for node in re.findall(r'<node [^>]*>', open('/tmp/ui.xml').read()):
         print((a + c) // 2, (b + d) // 2); break
 PY
 )
-    if [ "$2" = where ]; then echo $at; elif [ -n "$at" ]; then adb shell input tap $at; else echo "NOT FOUND: $1"; fi
+    if [ "$2" = where ]; then echo $at; elif [ -n "$at" ]; then adb shell input tap $at; else echo "NOT FOUND: $1"; return 1; fi
 }
+# The same for what has to be there.
+need() { tap "$1" || bad "\"$1\" was not on the screen"; }
 adb logcat -c
 # Crash boxes of other apps would cover the screen on a slow emulator.
 adb shell settings put global hide_error_dialogs 1
@@ -51,13 +58,15 @@ if [ "$1" = sound ]; then
         echo "== $kind"; cat shots/headset-$kind.txt | tail -40; adb logcat -d -s SoundCheck Joyride | cut -c32- | tee shots/route-$kind.txt
         adb shell dumpsys audio > shots/dumpsys-$kind.txt; adb logcat -d > shots/log-$kind.txt
     done
-    grep -E "^OK|Failures|^[0-9]+\)" shots/sound.txt; ! grep -q "^FAILURES" shots/sound.txt; exit
+    grep -E "^OK|Failures|^[0-9]+\)" shots/sound.txt
+    grep -q "^OK" shots/sound.txt || bad "no sound test came to its end"; grep -qE "^FAILURES|INSTRUMENTATION_.*(FAILED|ABORTED)|Process crashed" shots/sound.txt && bad "a sound test failed"
+    over sound
 fi
 if [ "$1" != all ]; then sleep 60; else
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 # One class at a time. The last one leaves the app for Android's own screens.
-for c in SetupTest art.GalaxyGuideTest skydive.EngineTest skydive.OverlayTest skydive.NavigationWindowTest; do
+for c in SetupTest VoicePrintTest art.GalaxyGuideTest skydive.EngineTest skydive.OverlayTest skydive.NavigationWindowTest; do
     echo "== $c"
     # Start on the key page, which stays still behind the drawing.
     [ $c = skydive.OverlayTest ] && echo '<map><boolean name="welcomed" value="true"/></map>' |
@@ -73,18 +82,18 @@ adb shell pm grant $P android.permission.RECORD_AUDIO
 adb shell cmd locale set-app-locales $P --locales ko-KR
 adb logcat -c
 adb shell am start -W -n $A; shot 01-first 6
-tap "다음"; shot 03-key 4
-tap "여기에 키 붙여넣기"; sleep 4; for t in not-a- real-key- 00000000 00000000 00000000; do adb shell input text $t; sleep 3; done; adb shell input keyevent BACK
-tap "확인했어요, 계속하기"; shot 04-key-refused 12
+need "다음"; shot 03-key 4
+need "여기에 키 붙여넣기"; sleep 4; for t in not-a- real-key- 00000000 00000000 00000000; do adb shell input text $t; sleep 3; done; adb shell input keyevent BACK
+need "확인했어요, 계속하기"; shot 04-key-refused 12
 # The key page hides itself from pictures, so what it says is read from the page instead.
-grep -o 'text="[^"]*AI Studio에서 확인[^"]*"' shots/04-key-refused.xml || echo "NO KEY MESSAGE"
+grep -o 'text="[^"]*AI Studio에서 확인[^"]*"' shots/04-key-refused.xml || bad "no message about a key that Google refused"
 # A stand-in for a saved key, so that the later pages show. It is not a key and can't be read as one.
 adb shell am force-stop $P
 echo '<map><string name="key">test-only</string></map>' | adb shell "run-as $P sh -c 'mkdir -p shared_prefs; cat > shared_prefs/account.xml'"
 echo '<map><boolean name="welcomed" value="true"/></map>' | adb shell "run-as $P sh -c 'cat > shared_prefs/setup.xml'"
 adb shell am start -W -n $A; shot 05-access 4
-tap "접근성 켜기"; shot 05b-access-steps 4
-tap "앱 정보 열기"; shot 05c-app-info 5; adb shell am start -W -n $A; shot 05d-retry 4
+need "접근성 켜기"; shot 05b-access-steps 4
+need "앱 정보 열기"; shot 05c-app-info 5; adb shell am start -W -n $A; shot 05d-retry 4
 adb shell settings put secure enabled_accessibility_services $S
 adb shell settings put secure accessibility_enabled 1
 shot 06-access-on 4
@@ -94,18 +103,19 @@ adb shell am start -W -n $A
 adb shell settings put secure enabled_accessibility_services $S
 adb shell settings put secure accessibility_enabled 1
 shot 07-home 15
-tap "더 보기"; shot 07b-menu 3; tap "오픈소스 라이선스"; shot 07c-licenses 3
-tap "Joyride와 바꾼 내용 (MIT)"; shot 07d-joyride 3
+need "더 보기"; shot 07b-menu 3; need "오픈소스 라이선스"; shot 07c-licenses 3
+need "Joyride와 바꾼 내용 (MIT)"; shot 07d-joyride 3
 adb shell input keyevent BACK; sleep 2
-tap "시작"; shot 08-start 12
+need "시작"; shot 08-start 12
 for b in "Share screen" "Start" "Start now" "Next"; do tap "$b"; done; shot 08b-shared 12
 adb shell cmd locale set-app-locales $P --locales en-US; shot 09-english 4
 adb shell am start -W -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:$P; shot 10-app-info 5
 adb shell cmd locale set-app-locales $P --locales ko-KR; adb shell am force-stop $P
-adb shell am start -W -n $A; sleep 6; tap "더 보기"; sleep 2; shot 11-menu 1; tap "AI 모델 고르기"; shot 11-models 3; adb shell input keyevent BACK; sleep 1; tap "더 보기"; sleep 2; tap "음성 답"; shot 11-replies 3; adb shell input keyevent BACK
-sleep 1; tap "더 보기"; sleep 2; tap "자동 종료 시간"; shot 12-auto-end 2; tap "말이 없을 때: 1분 30초"; shot 12-quiet 2; tap "3분"; sleep 1
-tap "더 보기"; sleep 2; tap "자동 종료 시간"; sleep 2; tap "전체 시간: 10분"; shot 12-total 2; tap "30분"; sleep 1
-adb shell run-as $P cat shared_prefs/account.xml | grep -E "quiet|total"
+adb shell am start -W -n $A; sleep 6; need "더 보기"; sleep 2; shot 11-menu 1; need "AI 모델 고르기"; shot 11-models 3; adb shell input keyevent BACK; sleep 1; need "더 보기"; sleep 2; need "음성 답"; shot 11-replies 3; adb shell input keyevent BACK
+sleep 1; need "더 보기"; sleep 2; need "자동 종료 시간"; shot 12-auto-end 2; need "말이 없을 때: 1분 30초"; shot 12-quiet 2; need "3분"; sleep 1
+need "더 보기"; sleep 2; need "자동 종료 시간"; sleep 2; need "전체 시간: 10분"; shot 12-total 2; need "30분"; sleep 1
+adb shell run-as $P cat shared_prefs/account.xml | tr -d '\r' | grep -E "quiet|total" | tee /tmp/ends
+grep -q ">THREE<" /tmp/ends && grep -q ">THIRTY<" /tmp/ends || bad "the chosen times for ending were not kept"
 # Install over the version the user has. The saved key and the Accessibility switch must stay.
 if [ -f old/app/build/outputs/apk/debug/app-debug.apk ]; then
     adb shell am force-stop $P; adb uninstall $P > /dev/null
@@ -115,14 +125,15 @@ if [ -f old/app/build/outputs/apk/debug/app-debug.apk ]; then
     adb shell settings put secure enabled_accessibility_services $S; adb shell settings put secure accessibility_enabled 1; sleep 3
     echo "BEFORE $(adb shell dumpsys package $P | grep -m1 versionName) $(adb shell settings get secure enabled_accessibility_services)"
     adb install -r app/build/outputs/apk/debug/app-debug.apk; sleep 5
-    echo "AFTER $(adb shell dumpsys package $P | grep -m1 versionName) $(adb shell settings get secure enabled_accessibility_services)"
-    echo "KEY $(adb shell run-as $P cat shared_prefs/account.xml | grep -c test-only)"
+    kept=$(adb shell settings get secure enabled_accessibility_services | tr -d '\r'); echo "AFTER $(adb shell dumpsys package $P | grep -m1 versionName) $kept"
+    same "Accessibility after installing over the old version" "$kept" "$S"
+    same "keys after installing over the old version" "$(adb shell run-as $P cat shared_prefs/account.xml | grep -c test-only)" 1
     adb shell dumpsys accessibility | grep -E "Bound services|Enabled services" | cut -c1-200
 fi
 fi
 adb logcat -d > shots/app-log.txt
 # A whole session against a pretend Gemini: how many pictures a still screen costs, limits and silence.
-waitlog() { for _ in $(seq 1 "$2"); do grep -q "$1" "$LOG" && return 0; sleep 1; done; echo "NEVER SAW $1"; return 1; }
+waitlog() { for _ in $(seq 1 "$2"); do grep -q "$1" "$LOG" && return 0; sleep 1; done; if [ -n "$3" ]; then echo "$3"; else bad "never saw \"$1\" within $2 s"; fi; return 1; }
 pic() { sleep "$2"; adb exec-out screencap -p > "shots/$1.png"; }
 session() {
     LOG=shots/fake-$1-$2.txt; adb logcat -c
@@ -142,9 +153,11 @@ session() {
         adb shell am start -W -n $A > /dev/null; sleep 3
         at=$(tap "시작" where); adb shell settings put secure enabled_accessibility_services $S; adb shell settings put secure accessibility_enabled 1
         for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 2; adb shell dumpsys accessibility | grep -A3 "Bound services" | grep -q "label=" && break; done
-        echo "start at $at"; [ -n "$at" ] && adb shell input tap $at; waitlog " picture " 60 && return  # The app gives up after 15 s, which this emulator can need.
+        echo "start at $at"; [ -n "$at" ] && adb shell input tap $at; waitlog " picture " 60 "It did not start this time" && {
+            [ "$1" = old ] || adb logcat -d -s Joyride | grep -q "Voice comparison is ready" || bad "the voice comparison did not start"; return; }  # The app gives up after 15 s, which this emulator can need.
         adb exec-out screencap -p > shots/not-started.png; adb logcat -d > shots/not-started-log.txt
     done
+    bad "the session of $2 never started"
 }
 mark() { curl -s "localhost:8099/$1"; }
 # A text field with a blinking cursor, then one letter, in the version before and in this one.
@@ -174,13 +187,13 @@ if [ -d fake-new ] && [ "$1" = live ]; then
 fi
 if [ -d fake-new ] && [ "$1" = direct ]; then
     session new direct
-    waitlog "did set_flashlight" 60; adb shell dumpsys media.camera | grep -iE "torch" | head -2
+    waitlog "did set_flashlight" 60; adb shell dumpsys media.camera | grep -iE "torch" | head -2 | tee /tmp/torch; grep -q "turned on" /tmp/torch || bad "the flashlight is not on"
     waitlog "did change_volume" 20; pic direct-volume 1; adb shell cmd media_session volume --stream 3 --get | tail -1
-    waitlog "did set_alarm" 40; pic direct-alarm 1; adb shell dumpsys alarm | grep -A3 -i "next alarm clock" | head -3
+    waitlog "did set_alarm" 40; pic direct-alarm 1; adb shell dumpsys alarm | grep -A3 -i "next alarm clock" | head -3 | tee /tmp/alarm; grep -q ' 07:30:00' /tmp/alarm || bad "no alarm at 7:30"
     waitlog "did set_timer" 30; pic direct-timer 2
     waitlog '"page":"wifi"' 40; pic direct-wifi 4
     waitlog '"page":"bluetooth"' 30; pic direct-bluetooth 4
-    waitlog '051-123' 40; pic direct-dialer 9; adb shell dumpsys telecom | grep -E "mCalls|Call id" | head -4; adb shell dumpsys telephony.registry | grep -m2 mCallState
+    waitlog '051-123' 40; pic direct-dialer 9; adb shell dumpsys telecom | grep -E "mCalls|Call id" | head -4; adb shell dumpsys telephony.registry | grep -m2 mCallState | tee /tmp/calls; grep -q "mCallState=[12]" /tmp/calls && bad "a call was made"
     waitlog "did open_directions" 60; pic direct-directions 4
     waitlog "did open_camera" 40; pic direct-camera 4
     waitlog three-failures 40; pic limit-failures 1
@@ -189,7 +202,7 @@ if [ -d fake-new ] && [ "$1" = direct ]; then
     kill $FAKE
     sleep 3; echo "== log on the phone"; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v "set_flashlight ok"
     adb shell am start -W -n $A > /dev/null; sleep 3; tap "더 보기"; sleep 2; tap "실행 기록"; pic log 2; tap "기록 지우기"; sleep 2
-    echo "LINES AFTER CLEARING: $(adb shell run-as $P cat no_backup/actions.log 2>/dev/null | wc -l)"
+    same "lines after clearing" "$(adb shell run-as $P cat no_backup/actions.log 2>/dev/null | wc -l | tr -d ' ')" 0
 fi
 # Presses a button of the question that the app shows over the page: 27 for no, 73 for yes.
 answer() {
@@ -203,7 +216,7 @@ if frame:
     if b > t: print(l + (r - l) * int(sys.argv[1]) // 100, b - 131)' "$1")
         [ -n "$at" ] && break; sleep 1
     done
-    if [ -z "$at" ]; then echo "NO QUESTION for $2"; return; fi
+    if [ -z "$at" ]; then bad "no question for $2"; return; fi
     pic "ask-$2" 1; adb shell input tap $at; echo "answered $2 at $at"
 }
 if [ -d fake-new ] && [ "$1" = steps ]; then
@@ -220,7 +233,12 @@ if [ -d fake-new ] && [ "$1" = steps ]; then
     waitlog "begin cancel-no" 40; answer 27 cancel-no
     waitlog "did settings" 60; pic steps-settings 0
     waitlog "did settings-search" 60; pic steps-settings-search 1
-    waitlog "begin stop" 60; sleep 2; mark stop
+    # A page of its own for what comes late. The log of the page goes on.
+    late() { adb shell "am force-stop $P.test; am start -W -n $P.test/inc.fun.joyride.StepsPage --ez late true" > /dev/null; sleep 3; }
+    waitlog " ready-late" 40; late; mark go; waitlog "did late-turning" 60; pic steps-late 0
+    waitlog "begin stop-late" 150; sleep 9; mark stop
+    waitlog " ready-again" 40; adb shell am force-stop $P.test; mark go
+    waitlog "begin stop$" 60; sleep 2; mark stop
     waitlog "did password" 60; pic steps-password 0; waitlog scene-over 40; kill $FAKE
     echo "== what the page saw"; adb logcat -d -s StepsPage | grep StepsPage: | cut -c32- | tee shots/steps-page.txt
     echo "== log on the phone"; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2-
@@ -238,9 +256,16 @@ sent 안녕하세요
 add 1
 tidy
 kept
+late turning
+found turning
+late growing
+found growing
+moving
+found turning
+found turning
 login
 WANT
-    sed 's/^.*StepsPage: *//' shots/steps-page.txt | tr -d '\r' | diff - /tmp/want && echo "THE PAGE SAW EXACTLY THE RIGHT TOUCHES"
+    sed 's/^.*StepsPage: *//' shots/steps-page.txt | tr -d '\r' | diff - /tmp/want && echo "THE PAGE SAW EXACTLY THE RIGHT TOUCHES" || bad "the page saw other touches than it should"
 fi
 # The place of one of the app's own windows: left top right bottom.
 place() { adb shell dumpsys window windows | tr -d '\r' | python3 -c '
@@ -250,12 +275,12 @@ frame = len(part) > 1 and re.search(r"frame=\[(-?\d+),(-?\d+)\]\[(\d+),(\d+)\]",
 if frame: print(*frame.groups())' "$1"; }
 # Presses the swallow, so that its menu opens.
 bird() {
-    set -- $(place "Swallow handle"); [ -z "$4" ] && { echo "NO SWALLOW TO PRESS"; return 1; }
+    set -- $(place "Swallow handle"); [ -z "$4" ] && { bad "no swallow to press"; return 1; }
     adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1
 }
 # Presses an entry of the open menu, counted from the bottom: 0 is the end of the session.
 entry() {
-    n=$1; name=$2; set -- $(place "Swallow menu"); [ -z "$4" ] && { echo "NO MENU for $name"; return 1; }
+    n=$1; name=$2; set -- $(place "Swallow menu"); [ -z "$4" ] && { bad "no menu for $name"; return 1; }
     echo "pressing $name in menu $*"; adb shell input tap $((($1 + $3) / 2)) $(($4 - 21 - 136 * n - 68)); sleep 1
 }
 if [ -d fake-new ] && [ "$1" = menu ]; then
@@ -263,11 +288,12 @@ if [ -d fake-new ] && [ "$1" = menu ]; then
     LATE=50; session new menu; LATE=0
     page() { adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage --ez touches true > /dev/null; sleep 3; }
     waitlog " ready" 60; page; pic menu-0-bird 0; bird; pic menu-1-open 0
-    adb shell input tap 540 2100; sleep 1; [ -z "$(place "Swallow menu")" ] && echo "closed by a touch outside"
+    adb shell input tap 540 2100; sleep 1; same "menu after a touch outside" "$(place "Swallow menu")" ""
     echo "== the phone's own touches"; adb logcat -c; mark go; waitlog touches-over 120; pic menu-2-touches 0
     adb logcat -d > shots/menu-touch-log.txt; adb logcat -d -s StepsPage | grep -o "touch [0-9 ]*" > shots/menu-touches.txt
     grep " want " "$LOG" | sed 's/.* want //' > /tmp/want
     python3 - <<'PY'
+import sys
 got = [tuple(map(int, l.split()[1:])) for l in open('shots/menu-touches.txt')]
 want = [tuple(map(int, l.split())) for l in open('/tmp/want')]
 w, h = 1080, 2400
@@ -275,25 +301,26 @@ near = lambda g, p: abs(g[0] - p[0] * w / 1000) <= 4 and abs(g[1] - p[1] * h / 1
 for g, p in zip(got, want):
     if not near(g, p): print('WRONG PLACE', g, 'for', p[0] * w // 1000, p[1] * h // 1000)
 print(len(got), 'touches of', len(want))
-if len(got) == len(want) and all(map(near, got, want)): print('EVERY TOUCH REACHED THE PAGE')
+sys.exit(not (want and len(got) == len(want) and all(map(near, got, want))))
 PY
-    echo "== dragging the swallow"; [ -z "$(place "Swallow handle")" ] && exit 1; set -- $(place "Swallow handle"); echo "from $*"
+    [ $? = 0 ] && echo "EVERY TOUCH REACHED THE PAGE" || bad "not every touch reached its place"
+    echo "== dragging the swallow"; [ -z "$(place "Swallow handle")" ] && { bad "no swallow to drag"; over menu; }; set -- $(place "Swallow handle"); echo "from $*"
     adb shell input swipe $((($1 + $3) / 2)) $((($2 + $4) / 2)) $((($1 + $3) / 2 - 200)) $((($2 + $4) / 2 + 500)) 600; sleep 1; echo "to $(place "Swallow handle")"
-    [ -z "$(place "Swallow menu")" ] && echo "no menu after dragging"
-    adb logcat -c; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1; adb logcat -d -s StepsPage | grep -c "touch " | sed 's/$/ touch where it stood before/'
+    same "menu after dragging" "$(place "Swallow menu")" ""
+    adb logcat -c; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); sleep 1; same "touches where it stood before" "$(adb logcat -d -s StepsPage | grep -c "touch ")" 1
     echo "== stop"; mark go; waitlog "call do_steps" 10; sleep 3; bird; pic menu-3-acting 0; entry 4 stop; pic menu-4-stopped 0; waitlog " stopped" 20
     echo "== the menu is open while the model wants to press"; sleep 2; for n in 1 2 3 4; do bird; place "Swallow menu"; adb logcat -c; mark go; sleep 3; pic menu-5-waits-$n 0
-    adb logcat -d -s StepsPage | grep -c "touch " | sed 's/$/ touches while it is open/'; waitlog " waited-$n" 30; sleep 1; adb logcat -d -s StepsPage | grep -c "touch " | sed 's/$/ touch after it closed/'; adb logcat -d | grep "Not sending touch"; sleep 2; done
+    same "touches while the menu is open" "$(adb logcat -d -s StepsPage | grep -c "touch ")" 0; waitlog " waited-$n" 30; sleep 1; same "touches after the menu closed" "$(adb logcat -d -s StepsPage | grep -c "touch ")" 1; adb logcat -d | grep "Not sending touch"; sleep 2; done
     echo "== pause"; sleep 3; bird; entry 3 pause; pic menu-6-paused 0; sleep 2; mark paused; mark go
     adb shell am start -W -a android.settings.SETTINGS > /dev/null; sleep 20; pic menu-7-still-paused 0; mark still-paused
     adb shell dumpsys audio | grep -iE "^ *(session|pack|rec).*$P|recording active" | head -3; adb shell appops get $P RECORD_AUDIO | head -3
     bird; pic menu-8-paused-menu 0; entry 1 resume; pic menu-9-resumed 0; waitlog " resumed" 20; sleep 4; mark resumed-for-4-s
     echo "== microphone"; page; bird; entry 2 mute; pic menu-10-muted 2; mark muted; sleep 6; mark still-muted; bird; pic menu-11-muted-menu 0; entry 2 unmute; sleep 5; mark unmuted
     echo "== drawing"; mark go; waitlog " drew" 20; pic menu-14-drawn 2; bird; pic menu-15-drawn-menu 1; sleep 9; bird; entry 2 erase; pic menu-16-erased 2
-    echo "== end"; bird; entry 0 end; waitlog client-close 20; pic menu-12-ended 1; [ -z "$(place "Swallow handle")" ] && echo "nothing left on the screen"; kill $FAKE
+    echo "== end"; bird; entry 0 end; waitlog client-close 20; pic menu-12-ended 1; same "swallow after the end" "$(place "Swallow handle")" ""; kill $FAKE
     echo "== usage on the phone"; adb shell run-as $P cat no_backup/usage.txt; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_
     adb shell am start -W -n $A > /dev/null; sleep 3; tap "더 보기"; pic menu-13-app-menu 2; tap "사용량"; pic usage 2; tap "남은 한도 보러 가기"; pic usage-link 4; adb shell dumpsys activity activities | grep -m1 -oE "dat=https://[^ ]*"
-    adb shell am start -W -n $A > /dev/null; sleep 2; tap "더 보기"; sleep 2; tap "사용량"; sleep 2; tap "기록 지우기"; sleep 1; echo "USAGE AFTER CLEARING: $(adb shell run-as $P cat no_backup/usage.txt 2>/dev/null | wc -l)"
+    adb shell am start -W -n $A > /dev/null; sleep 2; tap "더 보기"; sleep 2; tap "사용량"; sleep 2; tap "기록 지우기"; sleep 1; same "usage after clearing" "$(adb shell run-as $P cat no_backup/usage.txt 2>/dev/null | wc -l | tr -d ' ')" 0
     tap "더 보기"; sleep 2; tap "사용량"; pic usage-empty 2
 fi
 if [ -d fake-new ] && [ "$1" = teach ]; then
@@ -320,7 +347,7 @@ PY
     press() { adb shell input tap $1; }
     export LESSONS="spoken waits wrong add next send field send-typed mute swipe spot two gone away icon"
     session new teach '<boolean name="teach" value="true"/>'; waitlog " ready" 60; page
-    adb logcat -c; pic teach-0-cap 0; echo "== nothing gets through"; mark go; waitlog refused-all 40; grep -c "Learning mode is on" "$LOG"; adb logcat -d -s StepsPage | grep -c StepsPage:
+    adb logcat -c; pic teach-0-cap 0; echo "== nothing gets through"; mark go; waitlog refused-all 40; same "touches that got through in learning mode" "$(adb logcat -d -s StepsPage | grep -c StepsPage:)" 0
     echo "== only spoken, nothing marked"; lesson spoken; told 2; press "$NEXT"; told 8
     echo "== the user chooses, no reminder"; lesson waits; told 6; press "$NEXT"; told 8
     lesson wrong; press "$ADD"; pic teach-waiting 2; told
@@ -335,8 +362,8 @@ PY
     lesson two; lesson gone
     lesson away; adb shell input keyevent HOME; told 12
     lesson icon; press "$ICON"; told 8; pic teach-opened 0; page
-    echo "== the user wants help again"; bird; pic teach-menu-help 0; entry 1 help; told 3; adb logcat -c; mark go; waitlog helped 30; adb logcat -d -s StepsPage | grep -o "StepsPage: .*"; pic teach-helped 0
-    echo "== and learning again"; bird; entry 1 teach; told 3; adb logcat -c; mark go; waitlog scene-over 30; adb logcat -d -s StepsPage | grep -c "StepsPage: "
+    echo "== the user wants help again"; bird; pic teach-menu-help 0; entry 1 help; told 3; adb logcat -c; mark go; waitlog helped 30; same "what was pressed for the user" "$(adb logcat -d -s StepsPage | grep -o "StepsPage: .*" | tr -d '\r')" "StepsPage: add 1"; pic teach-helped 0
+    echo "== and learning again"; bird; entry 1 teach; told 3; adb logcat -c; mark go; waitlog scene-over 30; same "touches after learning came back" "$(adb logcat -d -s StepsPage | grep -c "StepsPage: ")" 0
     bird; entry 0 end; sleep 3; kill $FAKE; adb shell run-as $P cat shared_prefs/account.xml | grep teach; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_
     adb shell am start -W -n $A > /dev/null; sleep 4; tap "더 보기"; sleep 2; tap "실행 기록"; pic log 2; tap "복사하기"; pic log-copied 1
     adb shell am start -W -n $A > /dev/null; sleep 2; pic teach-home 0; tap "대신 눌러 주기"; pic teach-home-help 2; adb shell run-as $P cat shared_prefs/account.xml | grep teach
@@ -344,7 +371,7 @@ fi
 if [ -d fake-new ] && [ "$1" = private ]; then
     adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
     phone() { adb logcat -d -s Joyride | cut -c7-18,31- >> shots/private-phone.txt; adb logcat -c; }
-    over() { phone; echo "== end of $1" >> shots/private-phone.txt; cp $LOG shots/private-log-$1.txt; adb shell run-as $P cat no_backup/actions.log > shots/private-actions-$1.txt; mv shots/fake-new-private shots/pictures-$1; }
+    end() { phone; echo "== end of $1" >> shots/private-phone.txt; cp $LOG shots/private-log-$1.txt; adb shell run-as $P cat no_backup/actions.log > shots/private-actions-$1.txt; mv shots/fake-new-private shots/pictures-$1; }
     page() { adb shell "am force-stop $P.test; am start -W -n $P.test/inc.fun.joyride.StepsPage --es private '$1'" > /dev/null; }
     # How many of the pictures that were sent show the page.
     seen() { python3 - "shots/fake-new-private" <<'PY'
@@ -356,39 +383,45 @@ for f in files:
     i = Image.open(f).convert('RGB').resize((64, 140))
     pink = sum(r > 200 and g < 70 and b > 200 for r, g, b in i.get_flattened_data())
     if pink > 90: n += 1; print('SHOWS THE PAGE', f, pink)
+open('/tmp/seen', 'w').write(str(n))
 print(n, 'of', len(files), 'pictures show it')
 PY
     }
     pip install -q pillow; session new private '<string name="quiet">OFF</string>'; waitlog " ready" 60
-    echo "== an ordinary page is seen"; page '제비 시험/오늘 날씨는 맑음'; sleep 9; pic private-0-plain 0; seen | tail -1; mv shots/fake-new-private shots/fake-plain; mkdir shots/fake-new-private
+    echo "== an ordinary page is seen"; page '제비 시험/오늘 날씨는 맑음'; sleep 9; pic private-0-plain 0; seen | tail -1; [ "$(cat /tmp/seen)" -gt 0 ] || bad "an ordinary page was not shown"; mv shots/fake-new-private shots/fake-plain; mkdir shots/fake-new-private
     n=1; for words in '입금계좌/농협은행 301-0000-0000-00/예금주 홍길동' '카드 4111 1111 1111 1111' '주민번호 000101-3000000' '보내기/?계좌번호' '로그인/?*'; do
         adb shell input keyevent HOME; sleep 6; echo "== private page $n"; phone; page "$words"; sleep 3; mark shown-$n; sleep 6; pic private-$n 0; mark still-$n; mark go; waitlog "pressed $n" 40
-        adb logcat -d -s StepsPage | grep -c pressed; n=$((n + 1))
+        same "touches on private page $n" "$(adb logcat -d -s StepsPage | grep -c pressed)" 0; n=$((n + 1))
     done
     adb shell input keyevent HOME; sleep 8; mark left; sleep 5; mark left-for-5-s; pic private-6-left 0
     echo "== in and out quickly"; for i in 1 2 3 4 5 6 7 8; do page '계좌 110-000-000000'; sleep 0.$i; adb shell input keyevent HOME; sleep 1.$i; done; sleep 4
-    seen; bird; pic private-7-menu 0; kill $FAKE; over never; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep private
+    seen; same "pictures that show a private page" "$(cat /tmp/seen)" 0; bird; pic private-7-menu 0; kill $FAKE; end never; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep private
     # The same page is let through once when the user says so, and an app that the user added is kept away from.
     session new private '<string name="privacy">ASK</string>'; waitlog " ready" 60
-    echo "== asked, no"; page '계좌 110-000-000000'; answer 27 private-no; sleep 5; seen | tail -1; adb shell input keyevent HOME; sleep 6
-    echo "== asked, yes"; page '계좌 110-000-000000'; answer 73 private-yes; sleep 6; seen | tail -1; adb shell input keyevent HOME; sleep 6
-    echo "== asked again"; page '계좌 110-000-000000'; answer 27 private-again; sleep 5; seen | tail -1; kill $FAKE; over ask
+    echo "== asked, no"; page '계좌 110-000-000000'; answer 27 private-no; sleep 5; seen | tail -1; same "pictures after a no" "$(cat /tmp/seen)" 0; adb shell input keyevent HOME; sleep 6
+    echo "== asked, yes"; page '계좌 110-000-000000'; answer 73 private-yes; sleep 6; seen | tail -1; shown=$(cat /tmp/seen); [ "$shown" -gt 0 ] || bad "no picture after a yes"; adb shell input keyevent HOME; sleep 6
+    echo "== asked again"; page '계좌 110-000-000000'; answer 27 private-again; sleep 5; seen | tail -1; same "pictures after a yes and then a no" "$(cat /tmp/seen)" "$shown"; kill $FAKE; end ask
     session new private "<set name=\"shield_on\"><string>$P.test</string></set>"; waitlog " ready" 60
-    echo "== an app that the user added"; page '오늘 날씨는 맑음'; sleep 8; pic private-8-app 0; mark in-app; sleep 4; mark still-in-app; seen; kill $FAKE; over app
+    echo "== an app that the user added"; page '오늘 날씨는 맑음'; sleep 8; pic private-8-app 0; mark in-app; sleep 4; mark still-in-app; seen; same "pictures of an app that the user added" "$(cat /tmp/seen)" 0; kill $FAKE; end app
     session new typing; waitlog " ready" 60; adb shell am force-stop $P.test; adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage > /dev/null; sleep 3; mark go; waitlog scene-over 160; pic private-9-typed 0; kill $FAKE
     phone; cat shots/private-phone.txt
     adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 4; tap "더 보기"; sleep 2; tap "민감정보"; pic privacy-1 2; tap "막을 앱 고르기"; pic privacy-2 3; tap "확인"; sleep 1
     tap "더 보기"; sleep 2; tap "민감정보"; sleep 2; tap "다루는 방법: 다루지 않기"; pic privacy-3 2; tap "그때마다 묻기"; sleep 1; adb shell run-as $P cat shared_prefs/account.xml | grep privacy
 fi
 if [ -d fake-new ]; then
-    for v in shots/fake-*.txt; do echo "== $v"; grep -v " picture " $v; echo "$(grep -c " picture " $v) pictures in all"
-        awk '/ mark say-cursor/{on=1} / mark cursor-over/{on=0} / picture /&&on{n++} END{print n+0 " pictures in 60 s of a blinking cursor"}' $v
-        awk '/ mark letter/{t=$1; w=$3} / picture /&&t{print "picture " $1-t " s after " w; t=0}' $v; done
+    for v in shots/fake-*.txt; do echo "== $v"; grep -vE " picture [0-9]+ KB" $v; echo "$(grep -cE " picture [0-9]+ KB" $v) pictures in all"
+        awk '/ mark say-cursor/{on=1} / mark cursor-over/{on=0} / picture [0-9]+ KB/&&on{n++} END{print n+0 " pictures in 60 s of a blinking cursor"}' $v
+        awk '/ mark letter/{t=$1; w=$3} / picture [0-9]+ KB/&&t{print "picture " $1-t " s after " w; t=0}' $v; done
     adb logcat -d -s Joyride > shots/live-log.txt; tail -20 shots/live-log.txt
 fi
 adb logcat -d >> shots/app-log.txt
 grep -E "FATAL|E AndroidRuntime" shots/app-log.txt | head -40
-if [ "$1" != all ]; then ! grep -q "FATAL EXCEPTION" shots/app-log.txt; exit; fi
-adb shell dumpsys package $P | grep -E "versionName|SkydiveWindows" | head
-grep -E "^OK|^FAILURES|Tests run" shots/tests.txt
-[ "$(grep -c "^OK" shots/tests.txt)" = 5 ] && ! grep -q "FATAL EXCEPTION" shots/app-log.txt
+grep -q "FATAL EXCEPTION" shots/app-log.txt && bad "an app crashed"
+if [ "$1" = all ]; then
+    adb shell dumpsys package $P | grep -E "versionName|SkydiveWindows" | head
+    grep -E "^OK|^FAILURES|Tests run" shots/tests.txt
+    same "groups of tests that passed" "$(grep -c "^OK" shots/tests.txt)" 5
+elif [ ! -d fake-new ]; then bad "there was no app to check"
+else node tests/phone-verdict.mjs "$1" shots > /tmp/verdict || { cat /tmp/verdict; cat /tmp/verdict >> shots/failed.txt; [ -s /tmp/verdict ] || bad "phone-verdict.mjs could not decide"; }
+fi
+over "$1"

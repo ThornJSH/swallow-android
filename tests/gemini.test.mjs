@@ -710,7 +710,8 @@ test('steps run in order, wait for the page before them and are written down one
 });
 
 test('a failed step ends the row and says what was already done', async () => {
-  for (const [code, words] of [['not_found', /not on the screen/], ['declined', /declined/], ['protected', /protected/], ['has_text', /replace_all/], ['odd', /could not do it/]]) {
+  for (const [code, words] of [['not_found', /not on the screen/], ['declined', /declined/], ['protected', /protected/], ['has_text', /replace_all/], ['odd', /could not do it/],
+    ['unsettled', /still loading or changing .* If it still loads, use wait\./]]) {
     let n = 0;
     const p = await phone({direct:() => ++n === 3 ? {code} : {code:'ok'}});
     await p.begin();
@@ -719,6 +720,8 @@ test('a failed step ends the row and says what was already done', async () => {
     assert.equal(p.directs.length, 3, code);
     assert.match(last(p).error, /^Steps 1 to 2 were done\. Do not repeat them\. Step 3 of 4 \(tap\)/);
     assert.match(last(p).error, words);
+    // The log on the phone has one word for words that were not there, whatever the reason.
+    if (code === 'unsettled') assert.equal(p.logged[2][1], 'not_found');
     p.session.stop();
   }
 });

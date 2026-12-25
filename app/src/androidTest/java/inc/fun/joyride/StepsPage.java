@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -39,6 +40,41 @@ public class StepsPage extends Activity {
         field.setOnEditorActionListener((view, done, event) -> { saw(what + " " + field.getText()); return true; });
         in.addView(field);
         return field;
+    }
+
+    /** What an app shows long after it was asked for. The steps usually give a page 5 s, and this one takes 7. */
+    private void late() {
+        LinearLayout all = new LinearLayout(this);
+        all.setOrientation(LinearLayout.VERTICAL);
+        all.setPadding(40, 200, 40, 40);
+        LinearLayout found = new LinearLayout(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        TextView moving = new TextView(this);
+        ProgressBar turning = new ProgressBar(this);
+        turning.setVisibility(View.GONE);
+        button(all, "돌아가는 찾기", "late turning", () -> {
+            turning.setVisibility(View.VISIBLE);
+            all.postDelayed(() -> { turning.setVisibility(View.GONE); button(found, "찾은 사진", "found turning", null); }, 7000);
+        });
+        button(all, "쌓이는 찾기", "late growing", () -> {
+            for (int i = 1; i <= 11; i++) {
+                String words = "가져온 것 " + i;
+                all.postDelayed(() -> { TextView one = new TextView(this); one.setText(words); list.addView(one); }, i * 600L);
+            }
+            all.postDelayed(() -> button(found, "쌓인 사진", "found growing", null), 7000);
+        });
+        button(all, "광고 켜기", "moving", () -> {
+            Runnable[] turn = new Runnable[1];
+            int[] n = {0};
+            turn[0] = () -> { moving.setText("광고 " + ++n[0]); all.postDelayed(turn[0], 300); };
+            turn[0].run();
+        });
+        all.addView(found);
+        all.addView(turning, new LinearLayout.LayoutParams(120, 120));
+        all.addView(moving);
+        all.addView(list);
+        setContentView(all);
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -84,6 +120,7 @@ public class StepsPage extends Activity {
             setContentView(sheet);
             return;
         }
+        if (getIntent().hasExtra("late")) { late(); return; }
         LinearLayout all = new LinearLayout(this);
         all.setOrientation(LinearLayout.VERTICAL);
         all.setPadding(40, 200, 40, 40);

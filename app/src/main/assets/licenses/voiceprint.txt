@@ -1,0 +1,13 @@
+The numbers in voice/voiceprint.bin are the weights of CAM++, the speaker verification model
+speech_campplus_sv_zh_en_16k-common_advanced of 3D-Speaker. They were rounded to bytes and put in another order
+(design/voiceprint.py). Nothing was trained further. The code that uses them (kernel/voice/voiceprint.c) was written
+for this app.
+
+3D-Speaker
+Copyright 3D-Speaker (https://github.com/alibaba-damo-academy/3D-Speaker). All Rights Reserved.
+Licensed under the Apache License, Version 2.0, whose full text is in "Apache License 2.0" (apache-2.0.txt).
+https://github.com/modelscope/3D-Speaker
+https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced
+
+Paper: Hui Wang, Siqi Zheng, Yafeng Chen, Luyao Cheng, Qian Chen. CAM++: A Fast and Efficient Network for Speaker
+Verification Using Context-Aware Masking. 2023. https://arxiv.org/abs/2303.00332

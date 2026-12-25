@@ -18,6 +18,7 @@
 - 음성 답을 필요할 때만, 항상, 글자로만 가운데 고르는 설정을 넣었습니다.
 - 안드로이드에 바로 시키는 명령, 자동 종료 시간 설정, 실행 상한과 실행 기록을 넣었습니다.
 - 글자로 찾아 누르기와 여러 동작 묶음, 포인터를 누르면 나오는 작은 메뉴와 일시정지, 사용량 보기, 민감정보가 보이면 멈추기, 버전 표시, 누를 곳을 짚어 주는 배우기 모드를 넣었습니다.
+- 처음 말한 사람의 목소리만 골라 듣는 기능을 넣었습니다.
 - 화면 누르기, 글자 입력, 화면 위 표시, 포인터가 움직이는 방식, 화면 배치는 대부분 Joyride의 것입니다.
 
 ## 함께 들어간 것
@@ -28,6 +29,7 @@
 | nOS setup 화면 코드 (Fun Limited Liability Company) | Apache 2.0 | `licenses/nos-setup.txt` |
 | OkHttp, Okio, quickjs-kt, Kotlin, kotlinx.coroutines, AndroidX | Apache 2.0 | `licenses/libraries.txt`, `licenses/apache-2.0.txt` |
 | QuickJS (Fabrice Bellard, Charlie Gordon), c-vector (Evan Teran) | MIT | `licenses/engine.txt` |
+| CAM++ 목소리 비교 모델의 숫자 (3D-Speaker). 앱에 맞게 줄이고 순서를 바꿨습니다 | Apache 2.0 | `licenses/voiceprint.txt`, `licenses/apache-2.0.txt` |
 | Public Suffix List (OkHttp 안의 자료) | MPL 2.0 | `licenses/libraries.txt` 에 주소 |
 
 `licenses/` 는 `app/src/main/assets/licenses/` 입니다. 앱에서는 **더 보기 → 오픈소스 라이선스**에서 같은 내용을 볼 수 있습니다.

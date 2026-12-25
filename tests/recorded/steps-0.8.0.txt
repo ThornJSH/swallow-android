@@ -1,0 +1,101 @@
+0.0 listening
+25.0 1 gemini-3.8-live setup handle=none
+33.0 1 gemini-3.8-live begin search
+33.0 1 gemini-3.8-live call do_steps
+45.2 1 gemini-3.8-live answer [["f1-1","do_steps","ok",["검색어 입력"]]]
+45.2 1 gemini-3.8-live did search
+48.2 1 gemini-3.8-live begin search-again
+48.2 1 gemini-3.8-live call do_steps
+52.8 1 gemini-3.8-live answer [["f1-2","do_steps","Steps 1 to 1 were done. Do not repeat them. Step 2 of 3 (type) was not done, and none after it. The field already has text. Set replace_all to true to replace it, or leave it.",""]]
+52.8 1 gemini-3.8-live did search-again
+55.8 1 gemini-3.8-live begin search-replaced
+55.8 1 gemini-3.8-live call do_steps
+61.6 1 gemini-3.8-live answer [["f1-3","do_steps","ok",["검색어 입력"]]]
+61.6 1 gemini-3.8-live did search-replaced
+64.6 1 gemini-3.8-live begin hide-keyboard
+64.6 1 gemini-3.8-live call do_steps
+67.5 1 gemini-3.8-live answer [["f1-4","do_steps","ok",""]]
+67.5 1 gemini-3.8-live did hide-keyboard
+70.5 1 gemini-3.8-live begin same-words
+70.5 1 gemini-3.8-live call tap_text
+73.3 1 gemini-3.8-live answer [["f1-5","tap_text","Not executed. More than one place has these words. Call it again with \"which\", or use click.",[{"which":1,"text":"추가","x":143,"y":244},{"which":2,"text":"추가","x":357,"y":244}]]]
+73.3 1 gemini-3.8-live did same-words
+76.3 1 gemini-3.8-live begin second-one
+76.3 1 gemini-3.8-live call tap_text
+79.2 1 gemini-3.8-live answer [["f1-6","tap_text","ok","추가"]]
+79.2 1 gemini-3.8-live did second-one
+82.2 1 gemini-3.8-live begin offscreen
+82.2 1 gemini-3.8-live call tap_text
+85.0 1 gemini-3.8-live answer [["f1-7","tap_text","Not executed. It is on this page but outside the visible part. Scroll to it first.",""]]
+85.0 1 gemini-3.8-live did offscreen
+88.0 1 gemini-3.8-live begin disabled
+88.0 1 gemini-3.8-live call tap_text
+90.1 1 gemini-3.8-live answer [["f1-8","tap_text","Not executed. It is greyed out and cannot be pressed now.",""]]
+90.1 1 gemini-3.8-live did disabled
+93.1 1 gemini-3.8-live begin covered
+93.1 1 gemini-3.8-live call tap_text
+95.4 1 gemini-3.8-live answer [["f1-9","tap_text","Not executed. Something lies over it, for example the keyboard or a dialog. Close that first.",""]]
+95.4 1 gemini-3.8-live did covered
+98.4 1 gemini-3.8-live begin missing
+98.4 1 gemini-3.8-live call tap_text
+102.1 1 gemini-3.8-live answer [["f1-10","tap_text","Not executed. These words are not on the screen now. Look at the new picture. Use the exact words, scroll, or use click.",""]]
+102.1 1 gemini-3.8-live did missing
+105.1 1 gemini-3.8-live begin three-pages
+105.1 1 gemini-3.8-live call do_steps
+112.5 1 gemini-3.8-live answer [["f1-11","do_steps","ok",["다음","다음","다음"]]]
+112.5 1 gemini-3.8-live did three-pages
+115.5 1 gemini-3.8-live begin wait-for
+115.5 1 gemini-3.8-live call do_steps
+126.5 1 gemini-3.8-live answer [["f1-12","do_steps","Steps 1 to 1 were done. Do not repeat them. Step 2 of 3 (wait_for) was not done, and none after it. It is on this page but outside the visible part. Scroll to it first.",""]]
+126.5 1 gemini-3.8-live did wait-for
+129.5 1 gemini-3.8-live begin send-no
+129.5 1 gemini-3.8-live call do_steps
+140.9 1 gemini-3.8-live answer [["f1-13","do_steps","Steps 1 to 3 were done. Do not repeat them. Step 4 of 5 (tap) was not done, and none after it. The user declined this action on the phone. Do not try it again. Ask what they want instead.",""]]
+140.9 1 gemini-3.8-live did send-no
+143.9 1 gemini-3.8-live begin send-yes
+143.9 1 gemini-3.8-live call do_steps
+153.5 1 gemini-3.8-live answer [["f1-14","do_steps","ok",["전송","추가"]]]
+153.5 1 gemini-3.8-live did send-yes
+156.5 1 gemini-3.8-live begin enter-no
+156.5 1 gemini-3.8-live call do_steps
+164.6 1 gemini-3.8-live answer [["f1-15","do_steps","Steps 1 to 1 were done. Do not repeat them. Step 2 of 2 (enter) was not done, and none after it. The user declined this action on the phone. Do not try it again. Ask what they want instead.",""]]
+164.6 1 gemini-3.8-live did enter-no
+167.6 1 gemini-3.8-live begin hide-keyboard
+167.6 1 gemini-3.8-live call do_steps
+169.8 1 gemini-3.8-live answer [["f1-16","do_steps","ok",""]]
+169.8 1 gemini-3.8-live did hide-keyboard
+172.8 1 gemini-3.8-live begin delete-no
+172.8 1 gemini-3.8-live call do_steps
+181.1 1 gemini-3.8-live answer [["f1-17","do_steps","Steps 1 to 1 were done. Do not repeat them. Step 2 of 2 (tap) was not done, and none after it. The user declined this action on the phone. Do not try it again. Ask what they want instead.",""]]
+181.1 1 gemini-3.8-live did delete-no
+184.1 1 gemini-3.8-live begin delete-closed
+184.1 1 gemini-3.8-live call do_steps
+187.1 1 gemini-3.8-live answer [["f1-18","do_steps","ok",["취소"]]]
+187.1 1 gemini-3.8-live did delete-closed
+190.1 1 gemini-3.8-live begin settings
+190.1 1 gemini-3.8-live call do_steps
+207.6 1 gemini-3.8-live answer [["f1-19","do_steps","ok",["네트워크 및 인터넷","인터넷"]]]
+207.6 1 gemini-3.8-live did settings
+210.6 1 gemini-3.8-live begin settings-back
+210.6 1 gemini-3.8-live call do_steps
+216.0 1 gemini-3.8-live answer [["f1-20","do_steps","ok",""]]
+216.0 1 gemini-3.8-live did settings-back
+219.0 1 gemini-3.8-live begin settings-search
+219.0 1 gemini-3.8-live call do_steps
+230.7 1 gemini-3.8-live answer [["f1-21","do_steps","Steps 1 to 2 were done. Do not repeat them. Step 3 of 3 (tap) was not done, and none after it. These words are not on the screen now. Look at the new picture. Use the exact words, scroll, or use click.",""]]
+230.7 1 gemini-3.8-live did settings-search
+233.7 1 gemini-3.8-live begin page-again
+233.7 1 gemini-3.8-live call do_steps
+238.0 1 gemini-3.8-live answer [["f1-22","do_steps","ok",""]]
+238.0 1 gemini-3.8-live did page-again
+241.0 1 gemini-3.8-live begin stop
+241.0 1 gemini-3.8-live call do_steps
+243.5 mark stop pictures=48 sound=5397
+243.9 1 gemini-3.8-live answer [["f1-23","do_steps","Nothing was done. Step 1 of 2 (wait_for) was not done, and none after it. Stopped by the user.",""]]
+243.9 1 gemini-3.8-live did stop
+246.9 1 gemini-3.8-live begin password
+246.9 1 gemini-3.8-live call do_steps
+251.1 1 gemini-3.8-live sound-end 
+256.3 1 gemini-3.8-live answer [["f1-24","do_steps","Steps 1 to 2 were done. Do not repeat them. Step 3 of 3 (type) was not done, and none after it. A bank app, a password or the number of an account, a card or a person is on the screen. This app stays away from that: no picture, no sound and no touch until it is gone. Tell the user in one short sentence that you leave this page to them and go on when they leave it. Never say what the page may hold. Call no function.",""]]
+256.3 1 gemini-3.8-live did password
+259.3 1 gemini-3.8-live scene-over 

@@ -33,7 +33,8 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
         val sendLabel: String
     }
     private val reader = Executors.newSingleThreadExecutor { Thread(it, "Skydive-words") }
-    private var turn = 0
+    // Written on the main thread. A page that is being read looks at it too, so that a stop ends the reading.
+    @Volatile private var turn = 0
     // What the page looked like before the last step, and since when a new one can be expected.
     private var before: Int? = null
     private var since = 0L
@@ -179,15 +180,19 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
         main.postDelayed({ arrive(mine, app, until, answer) }, POLL_MS)
     }
 
-    /** Reads the page again and again until the words are there and stand still. */
+    /** Reads the page again and again until the words are there and stand still. Words that are not there are given up
+     * only on a page that is complete and still, see LookWait. */
     private inner class Look(private val mine: Int, p: JSONObject, private val after: Boolean, wait: Long,
         private val answer: (String, JSONObject.() -> Unit) -> Unit, private val found: (ScreenWords, Int) -> Unit) {
         private val words = p.getString("text")
         private val which = p.optInt("which").takeIf { it > 0 }
         private val began = SystemClock.uptimeMillis()
         private val until = began + wait
+        private val missing = LookWait(until, until + if (after) MORE_MS else STILL_MS, if (after) LookWait.LOOKS_AFTER_STEP else LookWait.LOOKS)
         private var last: Rect? = null
         private var lastFound: LabelMatch.Found? = null
+        private var foundAt: Long? = null
+        private var time = ScreenWords.TIME_MS
 
         fun start() {
             require(words.isNotBlank())
@@ -207,7 +212,7 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
             }
             val screen = Rect(phone.screen)
             reader.execute {
-                val page = read(target, screen)
+                val page = read(target, screen, time) { mine == turn }
                 val match = page?.let { LabelMatch.pick(words, it.places, which) }
                 main.post { judge(page, match) }
             }
@@ -216,6 +221,13 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
             if (mine != turn) return answer("stopped") {}
             val now = SystemClock.uptimeMillis()
             val print = page?.print
+            missing.look(now, print, page?.whole == true, page?.loading == true)
+            // The same short time would end at the same place again.
+            if (page?.whole == false) time = ScreenWords.TIME_MS * 2
+            // Found, but it still moves, or reading the page takes long on this phone.
+            val there = match is LabelMatch.Found.One || match is LabelMatch.Found.Several
+            if (there && foundAt == null) foundAt = now
+            val restless = foundAt?.let { now > maxOf(until, it) + STILL_MS } == true
             // After a step the old page can stay a moment longer, and it may have the same words.
             val old = after && before != null && print == before && now < since + CHANGE_MS
             if (page != null && !old) {
@@ -224,16 +236,24 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
                     return found(page, match.index)
                 }
                 last = place
-                if (match is LabelMatch.Found.Several && (match == lastFound || now > until)) return answer("several") { put("places", list(page, match)) }
+                if (match is LabelMatch.Found.Several && (match == lastFound || restless)) return answer("several") { put("places", list(page, match)) }
                 lastFound = match
             }
-            // Found, but it still moves, or reading the page takes long on this phone.
-            val almost = match is LabelMatch.Found.One && now < until + STILL_MS
-            if (now > until && !almost) return answer(when (match) {
-                is LabelMatch.Found.Offscreen -> "offscreen"
-                is LabelMatch.Found.One, is LabelMatch.Found.Several -> "changed"
-                else -> if (page == null) "changed" else "not_found"
-            }) { if (page != null && match is LabelMatch.Found.Nothing) put("words", JSONArray(there(page))) }
+            if (there) {
+                if (restless) return answer("changed") {}
+            } else {
+                val verdict = missing.verdict(now)
+                if (verdict != LookWait.Verdict.WAIT) {
+                    val late = verdict == LookWait.Verdict.UNSETTLED
+                    if (late) Log.i("Joyride", "Gave up on a page that was not complete after ${now - began} ms")
+                    return answer(when {
+                        page == null -> "changed"
+                        match is LabelMatch.Found.Offscreen -> "offscreen"
+                        late -> "unsettled"
+                        else -> "not_found"
+                    }) { if (page != null && match is LabelMatch.Found.Nothing) put("words", JSONArray(there(page))) }
+                }
+            }
             main.postDelayed(::next, POLL_MS)
         }
         /** What can be pressed on the page now, from the top. The model sees the same page in its picture. */
@@ -248,9 +268,9 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
         }
     }
 
-    private fun read(target: SkydiveWindows.Target, screen: Rect): ScreenWords? {
+    private fun read(target: SkydiveWindows.Target, screen: Rect, time: Long = ScreenWords.TIME_MS, wanted: () -> Boolean = { true }): ScreenWords? {
         val start = SystemClock.uptimeMillis()
-        val page = runCatching { ScreenWords.read(pages(target), screen) }.getOrNull()
+        val page = runCatching { ScreenWords.read(pages(target), screen, time, wanted) }.getOrNull()
         val ms = SystemClock.uptimeMillis() - start
         if (ms > 500) Log.i("Joyride", "Reading ${page?.spots?.size} labels took $ms ms")
         return page
@@ -350,6 +370,8 @@ internal class SkydiveSteps(private val ax: SkydiveWindows, private val main: Ha
         const val NOW_MS = 1200L
         const val STILL_MS = 2500L
         const val SOON_MS = 5000L
+        /** So much longer a page may take that still changes, loads or could not be read to its end. Never more. */
+        const val MORE_MS = 5000L
         /** A learner waits for the answer, so a word that is not there is given up sooner. */
         const val POINT_MS = 3000L
         const val LOAD_MS = 8000L

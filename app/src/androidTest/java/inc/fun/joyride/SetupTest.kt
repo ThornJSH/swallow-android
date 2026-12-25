@@ -267,7 +267,7 @@ class SetupTest {
                         .flatMap { it.descendants() }.filterIsInstance<ListView>().single { it.isShown }
                     val labels = (0 until list.count).map { (list.getItemAtPosition(it) as MenuItem).title }
                     assertEquals(listOf(R.string.add_widget, R.string.add_tile, R.string.replay_setup, R.string.change_key,
-                        R.string.choose_model, R.string.switch_models, R.string.auto_end, R.string.replies, R.string.pause_while_speaking,
+                        R.string.choose_model, R.string.switch_models, R.string.auto_end, R.string.replies, R.string.one_voice, R.string.pause_while_speaking,
                         R.string.sensitive_title, R.string.usage_title, R.string.log_title, R.string.licenses, R.string.forget_key).map(context::getString), labels)
                     val anchor = a.controls().single { it.contentDescription == context.getString(R.string.more_options) }
                     val buttonPosition = IntArray(2).also(anchor::getLocationOnScreen)

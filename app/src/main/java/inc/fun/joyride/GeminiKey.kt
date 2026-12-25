@@ -91,6 +91,11 @@ class GeminiKey(context: Context) {
         get() = store.getBoolean("pause_while_speaking", false)
         set(value) = store.edit().putBoolean("pause_while_speaking", value).apply()
 
+    /** Only the voice that spoke first in a session is heard. Read once, at the start of a session. */
+    var oneVoice: Boolean
+        get() = store.getBoolean("one_voice", true)
+        set(value) = store.edit().putBoolean("one_voice", value).apply()
+
     /** When the voice is used. Read once, at the start of a session. */
     enum class Replies { NEEDED, ALWAYS, TEXT }
     var replies: Replies
