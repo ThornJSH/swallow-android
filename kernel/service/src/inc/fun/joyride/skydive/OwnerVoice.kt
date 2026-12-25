@@ -151,7 +151,7 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
 
     /** Perhaps the owner is not recognized. A person who speaks to the phone in vain has to learn it at once: every time
      * while an answer is awaited. Otherwise others are talking to each other, and one sign a minute is enough.
-     * Asking less of the voice that says it again was measured too: it let more strangers in and not one owner, see 시험기록. */
+     * Asking less only of the voice that says it again was measured too: it let more strangers in and not one owner. */
     private fun missed() {
         val since = now - toldAt
         if (if (awaited()) since < TELL_NEXT else told || since < TELL_AGAIN) return
@@ -183,9 +183,10 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
             return null
         }
         val alike = alike(known, found)
-        val over = alike - needed(voiced)
-        // The voice becomes better known while it talks. Only what surely belongs to it is added.
-        if (learned < ENOUGH && alike >= LEARN) {
+        val over = alike - needed(voiced, learned)
+        // The voice becomes better known while it talks. Only what clearly belongs to it is added. How clearly depends on how
+        // well it is known too, or a voice that began with a short word could never be learned from its later sentences.
+        if (learned < ENOUGH && over >= CLEARLY) {
             owner = FloatArray(known.size) { (known[it] * learned + found[it] * voiced) / (learned + voiced) }.also(::unit)
             learned += voiced
             if (!sure) ownerAt = now
@@ -202,7 +203,7 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
         /** Seconds of voice that are enough to know somebody at first, and when nothing more is learned. */
         private const val FIRST = .5f
         private const val ENOUGH = 12f
-        private const val LEARN = .4f
+        private const val CLEARLY = .08f
         private const val UNSURE = 75L
         private const val TELL_AFTER = 50
         private const val TELL_AGAIN = 1500L
@@ -211,10 +212,20 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
         private const val A_WORD = 5
         private const val NEARLY = .1f
 
-        /** Short words say less about a voice, so less is asked of them. See 시험기록 for the measurements. */
-        fun needed(seconds: Float) = SHORT + (LONG - SHORT) * ((seconds - .3f) / .4f).coerceIn(0f, 1f)
+        /** Short words say less about a voice, so less is asked of them. The same holds for a voice of which only a word or
+         * two was heard so far: asking as much as later kept the owner out. See 시험기록 for the measurements. */
+        fun needed(seconds: Float, learned: Float): Float {
+            val known = ((learned - FIRST) / WELL).coerceIn(0f, 1f)
+            val short = NEW_SHORT + (SHORT - NEW_SHORT) * known
+            val long = NEW_LONG + (LONG - NEW_LONG) * known
+            return short + (long - short) * ((seconds - .3f) / .4f).coerceIn(0f, 1f)
+        }
+        private const val NEW_SHORT = .17f
         private const val SHORT = .22f
-        private const val LONG = .34f
+        private const val NEW_LONG = .18f
+        private const val LONG = .28f
+        /** This many seconds after the first words it is known well. */
+        private const val WELL = 5f
 
         fun alike(a: FloatArray, b: FloatArray): Float { var sum = 0f; for (i in a.indices) sum += a[i] * b[i]; return sum }
         private fun unit(v: FloatArray) { val n = sqrt(alike(v, v)); if (n > 0) for (i in v.indices) v[i] /= n }

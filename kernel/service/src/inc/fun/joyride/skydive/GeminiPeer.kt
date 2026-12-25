@@ -41,6 +41,9 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         if (speaker?.speaking == true) { awaitedUntil = now + ANSWER_MS; return false }
         return true
     }
+    private val slow = SlowAnswer()
+    /** Whether the user has to be told that it takes a while. `asks`: the phone itself waits for the user. */
+    fun slowness(asks: Boolean) = slow.at(SystemClock.uptimeMillis(), asks || paused || owner.shut || speaker?.speaking == true, acting)
     val knowsVoice get() = check?.knows == true
     fun otherVoice() { check?.again() }
     /** How long the last speech was that did not go out, and one word for how close it came. */
@@ -62,7 +65,8 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         captureFrame = { delay -> screen?.request(delay) },
         speechGate = { gate.apply(it) }, showCue = owner::cue, modelSwitched = owner::switched,
         runDirect = { name, params, done -> owner.direct(name, params, done = done) }, limitReached = owner::limited,
-        awaitAnswer = { awaitedUntil = if (it) SystemClock.uptimeMillis() + ANSWER_MS else 0 }, logAction = owner::log)
+        awaitAnswer = { awaitedUntil = if (it) SystemClock.uptimeMillis() + ANSWER_MS else 0 },
+        showBusy = { if (it) slow.busy(SystemClock.uptimeMillis()) else slow.over() }, logAction = owner::log)
     /** As chosen when the session began. The end message names the same time. */
     val quietChoice = settings.quiet
     private val quiet = QuietEnd(quietChoice.ms, SystemClock.uptimeMillis())
@@ -144,7 +148,10 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
     /** `loud`: somebody speaks in it, and it is not somebody else. */
     private fun sound(pcm: ByteArray, loud: Boolean) {
         if (loud) quiet.voice(SystemClock.uptimeMillis())
-        if (ready && !closed && !paused && !owner.shut && socket?.sendMedia(GeminiMessage.audio(pcm)) == true) usage.sent(pcm.size)
+        if (!ready || closed || paused || owner.shut || socket?.sendMedia(GeminiMessage.audio(pcm)) != true) return
+        usage.sent(pcm.size)
+        // Only of a known voice. Any other sound may be a door.
+        if (loud && knowsVoice && speaker?.speaking != true) slow.voice(SystemClock.uptimeMillis())
     }
 
     fun setRecording(enabled: Boolean, applied: () -> Unit) {

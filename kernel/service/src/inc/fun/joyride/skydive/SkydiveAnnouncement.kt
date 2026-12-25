@@ -110,6 +110,10 @@ internal class SkydiveAnnouncement(context: Context, private val durationMs: Lon
         return true
     }
 
+    fun shows(value: String) = visibility == VISIBLE && words.text.toString() == value
+    /** Takes this one message away, if it is still the one that shows. */
+    fun end(value: String) { if (shows(value)) expiry.run() }
+
     fun fadeOut() {
         if (visibility != VISIBLE || fading) return
         fading = true

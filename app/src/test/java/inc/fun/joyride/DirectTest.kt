@@ -79,9 +79,10 @@ class DirectTest {
         for (code in Regex("(?m)^  ([a-z_]+):").findAll(problems).map { it.groupValues[1] }.filter { it !in listOf("no_app", "unsettled") })
             assertNotNull(code, LogWords.result("tap_text", code))
         for (deed in LessonWatch.Deed.entries) assertNotNull(deed.name, LogWords.result("user_touch", deed.name.lowercase()))
-        for (name in listOf("user_touch", "teach_on", "teach_off", "voice_learned", "voice_again", "voice_others", "voice_total", "voice_compare", "waits_for_you", "silent_stop")) assertNotNull(name, LogWords.name(name))
+        for (name in listOf("user_touch", "teach_on", "teach_off", "voice_learned", "voice_again", "voice_others", "voice_total", "voice_compare", "waits_for_you", "silent_stop", "slow_answer")) assertNotNull(name, LogWords.name(name))
         assertNotNull(LogWords.result("click", "teaching"))
         for (word in listOf("held_back", "nearly")) assertNotNull(word, LogWords.result("voice_others", word))
+        for (word in listOf("wait", "again")) assertNotNull(word, LogWords.result("slow_answer", word))
         for (word in listOf("asked", "told")) assertNotNull(word, LogWords.result("waits_for_you", word))
         // The user pressed, and the page changed. That is not "not pressed because the screen changed".
         assertEquals(R.string.log_touch_changed, LogWords.result("user_touch", "changed"))

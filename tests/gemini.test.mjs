@@ -16,7 +16,7 @@ async function until(check, message = 'condition') {
 // immediately, with a clock that jumps instead of waiting.
 async function phone({device = {}, direct = () => ({code:'ok'}), task = '', autoFrame = true, model = {}} = {}) {
   let clock = 1_800_000_000_000, window = 1, picture;
-  const directs = [], limited = [], logged = [], floors = [], calls = [], sent = [], log = [], gates = [], moods = [];
+  const directs = [], limited = [], logged = [], floors = [], busy = [], calls = [], sent = [], log = [], gates = [], moods = [];
   const stream = await openSkydive('phone', async (_, {method, params}) => {
     if (method === 'skydive_open') return {app:'phone', stream_id:'s', cursor:true, foreground:true, live_voice:true, ink:true};
     if (method === 'skydive_frame') return picture;
@@ -37,7 +37,7 @@ async function phone({device = {}, direct = () => ({code:'ok'}), task = '', auto
     requestFrame:delay => { log.push(['capture', delay]); if (autoFrame) setTimeout(() => shoot({advance:delay + 5}), 1); },
     reconnect:() => log.push('reconnect'), switched:(name, talking) => log.push(['switched', name, talking]),
     direct:async (name, args) => { directs.push([name, args]); return direct(name, args); },
-    limited:kind => limited.push(kind), log:(...entry) => logged.push(entry), voice:s => gates.push(s), cue:c => moods.push(c), floor:v => floors.push(v), now:() => clock});
+    limited:kind => limited.push(kind), log:(...entry) => logged.push(entry), voice:s => gates.push(s), cue:c => moods.push(c), floor:v => floors.push(v), busy:v => busy.push(v), now:() => clock});
   const tool = (...functionCalls) => session.receive({toolCall:{functionCalls}});
   const answers = () => sent.filter(e => e.toolResponse).map(e => e.toolResponse.functionResponses);
   async function begin() {
@@ -46,7 +46,7 @@ async function phone({device = {}, direct = () => ({code:'ok'}), task = '', auto
     await shoot();
     clock += 1000;
   }
-  return {session, stream, directs, limited, logged, floors, calls, sent, log, gates, moods, shoot, tool, answers, begin,
+  return {session, stream, directs, limited, logged, floors, busy, calls, sent, log, gates, moods, shoot, tool, answers, begin,
     pass:ms => { clock += ms; }, changeWindow() { window++; stream.redirect({forgetPictures:true}); }};
 }
 
@@ -439,6 +439,38 @@ test('the phone knows when the model waits for an answer, and the log says so wi
   await until(() => p.answers().length === 3);
   await says(p, '네.');
   assert.deepEqual(p.floors, [true, false, true, false]);
+  p.session.stop();
+});
+
+test('the phone knows from when on somebody waits for the model, and when nobody does', async () => {
+  const p = await phone(), last = () => p.busy.at(-1);
+  await p.begin();
+  assert.equal(p.busy.includes(true), false, 'nobody asked for anything yet');
+  await hears(p, '글꼴 바꿔 줘');
+  assert.equal(last(), true);
+  // The end of an older turn is no answer to what was just said.
+  await p.session.receive({serverContent:{generationComplete:true, turnComplete:true}});
+  assert.equal(last(), true);
+  await p.session.receive({serverContent:{sound:true, outputTranscription:{text:'설정을 '}}});
+  await p.session.receive({serverContent:{sound:true, outputTranscription:{text:'열게요.'}}});
+  assert.equal(last(), true, 'the action still has to come');
+  const before = p.busy.length;
+  await act(p);
+  assert.equal(last(), true, 'it thinks about the next step');
+  assert.ok(p.busy.length >= before + 2, 'the call and its result are signs of life');
+  await says(p, '어떤 글꼴로 할까요?');
+  assert.equal(last(), false, 'now it is the turn of the user');
+  await hears(p, '두 번째');
+  await act(p, 'click', {x:6, y:6});
+  await p.tool({id:'d', name:'task_done'});
+  await until(() => p.answers().length === 3);
+  assert.equal(last(), false, 'done');
+  await hears(p, '하나 더');
+  p.session.quit();
+  assert.equal(last(), false, 'stopped');
+  await hears(p, '다시');
+  p.session.hold({on:true, pause:true});
+  assert.equal(last(), false, 'paused');
   p.session.stop();
 });
 

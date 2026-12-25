@@ -310,7 +310,7 @@ const LIMIT_ANSWER = {
 };
 
 export function geminiSession({config, task = '', send, ready, close, commands, redirect, announce,
-    requestFrame, reconnect, forget = () => {}, switched = () => {}, direct = async () => ({code:'failed'}), limited = () => {}, log = () => {}, voice = () => {}, cue = () => {}, floor = () => {}, now = Date.now}) {
+    requestFrame, reconnect, forget = () => {}, switched = () => {}, direct = async () => ({code:'failed'}), limited = () => {}, log = () => {}, voice = () => {}, cue = () => {}, floor = () => {}, busy = () => {}, now = Date.now}) {
   let started = false, connected = false, ended = false, fallback = 0, leaving = false;
   let handle, timeout, link = 0, reconnects = 0, batch = 0, serial = 0;
   // Models that take over, once each and in this order, when a usage limit runs out.
@@ -334,6 +334,8 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   let loose = false, owed = false, chased = false, talked = false;
   // The model stopped without a word. `prodded`: it was asked about it since the user spoke.
   let mute, prodded = false, awaiting = false;
+  // `unanswered`: the user spoke and the model has not said or done anything since. A turn that ends now is an older one.
+  let unanswered = false;
   const notes = [];
   const limits = requestLimits(kind => { limited(kind); cue('asking'); });
   let linkedAt = 0;
@@ -392,7 +394,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     }
     paused = pause;
     held = on || pause;
-    if (pause) forgetLesson();
+    if (pause) { forgetLesson(); busy(false); }
     if (held) return;
     free();
     mend();
@@ -410,6 +412,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (text) notes.push(text);
     if (ended || !started || !connected || held || running || queue.length || !notes.length) return;
     policy.fresh();
+    busy(true);
     send({realtimeInput:{text:notes.splice(0).join('\n')}});
   }
   /** Android turned learning mode on or off. */
@@ -492,6 +495,8 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   function quit() {
     if (ended) return;
     quitting = true;
+    unanswered = false;
+    busy(false);
     forgetLesson();
     notes.length = 0;
     caption = '';
@@ -503,6 +508,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   function mend() {
     if (!dropped || !connected || held) return;
     dropped = false;
+    busy(true);
     send({realtimeInput:{text:'(연결이 잠시 끊겼다가 이어졌습니다. 마지막 동작이 되었는지 새 화면에서 확인하고 이어서 진행하세요.)'}});
   }
   function restart() {
@@ -526,7 +532,9 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     model = spares.shift();
     handle = undefined;
     fallback = reconnects = 0;
-    leaving = dropped = unsaved = false;
+    leaving = dropped = unsaved = unanswered = false;
+    // What the user said is gone with the old model, and they are told so.
+    busy(false);
     queue.length = 0;
     notes.length = 0;
     forgetLesson();
@@ -755,6 +763,8 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
         unsaved = true;
         policy.answered({worked, errors, finished, tell:spoken, silent:teach});
         send({toolResponse:{functionResponses}});
+        // What was done is on the screen. Now the model thinks about the next step.
+        busy(!finished);
       }
     }
     tell();
@@ -791,15 +801,22 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (typeof inputTranscription?.text === 'string' && inputTranscription.text.trim()) {
       policy.heard();
       prodded = false;
+      unanswered = true;
       wait(false);
+      busy(true);
       if (lesson) lesson.talk = now();
       quitting = owed = chased = false;
       // The words can arrive in pieces.
       if (stepping && haltWords.test(stepping.heard += inputTranscription.text)) halt();
       if (/[\p{L}\p{N}]/u.test(inputTranscription.text.replace(/<[^>]*>/g, ''))) limits.words();
     }
-    talked ||= Boolean(sound || outputTranscription?.text);
-    if (sound || outputTranscription?.text) wait(false);
+    if (sound || outputTranscription?.text) {
+      wait(false);
+      unanswered = false;
+      // The first word is a sign of life. More may come before the turn is over.
+      if (!talked) busy(true);
+      talked = true;
+    }
     if (sound) policy.sound();
     if (typeof outputTranscription?.text === 'string') {
       if (outputTranscription.text) policy.sound();
@@ -807,6 +824,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
       caption = (caption + outputTranscription.text).slice(-2000);
     }
     const complete = Boolean(generationComplete || turnComplete);
+    if (complete && !unanswered && !running && !queue.length) busy(false);
     if (policy.judge(caption, complete) === 'dropped') caption = '';
     const said = caption;
     const shown = sound && !outputTranscription && !complete ? undefined : showCaption(turnComplete);
@@ -858,6 +876,8 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (toolCall && Array.isArray(toolCall.functionCalls) && started) {
       if (queue.length >= 16 || toolCall.functionCalls.length > 16) throw Error('Too many pending function calls');
       wait(false);
+      unanswered = false;
+      busy(toolCall.functionCalls.some(f => f?.name !== 'task_done'));
       queue.push({link, calls:toolCall.functionCalls.map(({id, name, args}) => ({id, name, args, paused, quit:quitting}))});
       if (policy.acting(toolCall.functionCalls.every(f => f?.name === 'task_done')) === 'dropped') caption = '';
       void drain();

@@ -27,6 +27,7 @@ class SkydiveForeground : android.app.Service() {
         private const val DIRECT_TRIES = 12
         private const val USAGE_MS = 15_000L
         private const val MENU_POLL_MS = 100L
+        private const val SLOW_POLL_MS = 500L
         val active get() = current.value
     }
     private val main = Handler(Looper.getMainLooper())
@@ -404,6 +405,22 @@ class SkydiveForeground : android.app.Service() {
         }
     }
 
+    private var slowness = SlowAnswer.Sign.NONE
+    /** Only words on the screen, because a voice of its own would talk into the answer. */
+    private val watchSlow = object : Runnable {
+        override fun run() {
+            if (active !== this@SkydiveForeground) return
+            val sign = peer?.slowness(asks = menuOpen || confirm?.open == true) ?: SlowAnswer.Sign.NONE
+            if (sign != slowness) {
+                slowness = sign
+                controls?.slow(if (sign == SlowAnswer.Sign.WAIT) getString(R.string.slow_wait) else null)
+                if (sign == SlowAnswer.Sign.AGAIN) controls?.announce(getString(R.string.slow_again))
+                if (sign != SlowAnswer.Sign.NONE) log("slow_answer", if (sign == SlowAnswer.Sign.WAIT) "wait" else "again")
+            }
+            main.postDelayed(this, SLOW_POLL_MS)
+        }
+    }
+
     fun connected(voice: Boolean) {
         if (active !== this) return
         main.removeCallbacks(deadline)
@@ -413,6 +430,7 @@ class SkydiveForeground : android.app.Service() {
         observe()
         showNotice()
         main.postDelayed(watchQuiet, 1000)
+        main.postDelayed(watchSlow, SLOW_POLL_MS)
         main.postDelayed(watchUsage, USAGE_MS)
         Log.i("Joyride", "Connected in ${SystemClock.elapsedRealtime()-start} ms")
     }

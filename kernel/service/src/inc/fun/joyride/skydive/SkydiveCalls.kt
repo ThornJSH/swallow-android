@@ -19,7 +19,8 @@ internal class SkydiveCalls(
     private val speechGate: (String) -> Unit = {}, private val showCue: (String) -> Unit = {},
     private val modelSwitched: (String, Boolean) -> Unit = { _, _ -> },
     private val runDirect: (String, JSONObject, (JSONObject) -> Unit) -> Unit = { _, _, done -> done(JSONObject().put("code", "failed")) },
-    private val limitReached: (String) -> Unit = {}, private val awaitAnswer: (Boolean) -> Unit = {}, private val logAction: (String, String, Long) -> Unit = { _, _, _ -> },
+    private val limitReached: (String) -> Unit = {}, private val awaitAnswer: (Boolean) -> Unit = {},
+    private val showBusy: (Boolean) -> Unit = {}, private val logAction: (String, String, Long) -> Unit = { _, _, _ -> },
 ) : AutoCloseable {
     enum class Outcome { FINISHED, FAILED, GEMINI_KEY, GEMINI_LIMIT, GEMINI_MODEL, GEMINI_BILLING, GEMINI_SPENT, GEMINI_LOOP }
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "Skydive-protocol") }.asCoroutineDispatcher()
@@ -49,6 +50,7 @@ internal class SkydiveCalls(
                 engine.function("speechGate") { if (!closed) speechGate(it[0] as String); Unit }
                 engine.function("showCue") { args -> main.post { if (!closed) showCue(args[0] as String) }; Unit }
                 engine.function("awaitAnswer") { args -> if (!closed) awaitAnswer(args[0] as Boolean); Unit }
+                engine.function("showBusy") { args -> if (!closed) showBusy(args[0] as Boolean); Unit }
                 engine.function("modelSwitched") { args ->
                     main.post { if (!closed) modelSwitched(args[0] as String, args[1] as Boolean) }
                     Unit

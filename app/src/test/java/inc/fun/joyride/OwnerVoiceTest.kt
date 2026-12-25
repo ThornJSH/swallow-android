@@ -208,7 +208,7 @@ class OwnerVoiceTest {
 
     @Test fun theLogCanTellACloseVoiceFromAStrangeOne() {
         fun like(alike: Float) = floatArrayOf(alike, sqrt(1 - alike * alike), 0f, 0f)
-        val needed = OwnerVoice.needed(2f)
+        val needed = OwnerVoice.needed(2f, 1.6f)
         for ((alike, nearly) in listOf(needed - .03f to true, needed - .2f to false)) {
             var now = like(1f)
             val voice = OwnerVoice({ now }, { _, _ -> })
@@ -241,9 +241,37 @@ class OwnerVoiceTest {
     }
 
     @Test fun shorterWordsNeedLessLikeness() {
-        assertTrue(OwnerVoice.needed(.2f) < OwnerVoice.needed(.6f))
-        assertTrue(OwnerVoice.needed(.6f) < OwnerVoice.needed(1.2f))
-        assertEquals(OwnerVoice.needed(1f), OwnerVoice.needed(3f), 0f)
+        for (learned in listOf(1f, 3f, 12f)) {
+            assertTrue(OwnerVoice.needed(.2f, learned) < OwnerVoice.needed(.6f, learned))
+            assertTrue(OwnerVoice.needed(.6f, learned) < OwnerVoice.needed(1.2f, learned))
+            assertEquals(OwnerVoice.needed(1f, learned), OwnerVoice.needed(3f, learned), 0f)
+        }
+    }
+
+    @Test fun aVoiceThatIsHardlyKnownNeedsLessLikeness() {
+        for (said in listOf(.2f, .5f, 1.2f)) {
+            assertTrue(OwnerVoice.needed(said, .5f) < OwnerVoice.needed(said, 2f))
+            assertTrue(OwnerVoice.needed(said, 2f) < OwnerVoice.needed(said, 6f))
+            assertEquals(OwnerVoice.needed(said, 6f), OwnerVoice.needed(said, 12f), 0f)
+        }
+    }
+
+    /** The first word was short and later sentences sound a little different. What got through teaches the voice. */
+    @Test fun aVoiceIsLearnedFurtherFromItsLaterSentences() {
+        fun turned(by: Double) = floatArrayOf(Math.cos(by).toFloat(), Math.sin(by).toFloat(), 0f, 0f)
+        var now = turned(0.0)
+        val out = mutableListOf<Boolean>()
+        val voice = OwnerVoice({ now }, { pcm, _ -> out.add(pcm.any { it != 0.toByte() }) })
+        fun say(chunks: Int): Int { out.clear(); repeat(chunks) { voice.hear(chunk(ME)) }; repeat(20) { voice.hear(ByteArray(CHUNK)) }; return out.count { it } }
+        repeat(10) { voice.hear(ByteArray(CHUNK)) }
+        say(16); voice.understood(); voice.hear(ByteArray(CHUNK))
+        // Less alike than 0.8.3 wanted for learning, so it would have stayed a stranger for good.
+        now = turned(1.2)
+        repeat(6) { assertEquals(30, say(30)) }
+        now = turned(1.9)
+        assertEquals("closer to what was learned since", 30, say(30))
+        now = turned(3.0)
+        assertEquals(0, say(30))
     }
 
     @Test fun withoutTheComparisonEverybodyIsHeardAsBefore() {

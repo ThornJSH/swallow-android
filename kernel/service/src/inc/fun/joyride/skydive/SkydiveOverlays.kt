@@ -127,6 +127,14 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
         banner.standing = value
         layer.postDelayed(calm, 10_000)
     }
+    private var slow: String? = null
+    /** Stays until the assistant goes on, and gives the place back to the instruction that stood there. Null takes it away. */
+    fun slow(value: String?) {
+        val old = slow
+        slow = value
+        if (value != null) { if (banner.show(value, persistent = true)) pointer.dismissGreeting() }
+        else if (old != null) banner.end(old)
+    }
     fun announce(value: String): Boolean {
         calm.run()
         return say(value)
@@ -153,7 +161,9 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
         ink.clear()
         pointer.targetChanged(available)
         // The keyboard opening is no reason to take an instruction away.
+        val waits = slow?.takeIf(banner::shows)
         banner.standing.let { if (it != null && available) banner.standing = it else banner.dismiss() }
+        if (waits != null && available) banner.show(waits, persistent = true)
     }
 
     fun showEndPill(message: String): Boolean {
