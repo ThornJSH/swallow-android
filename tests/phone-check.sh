@@ -224,11 +224,16 @@ if frame:
 if [ -d fake-new ] && [ "$1" = steps ]; then
     adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
     adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage; pic steps-before 6; adb shell am force-stop $P.test
-    # On a new phone the first search in Settings makes its index and says "no results" meanwhile. What comes late has pages
-    # of its own below, so this search is made once by hand, and it is written down when the index gave results.
-    adb shell am start -W -a android.settings.APP_SEARCH_SETTINGS > /dev/null; sleep 8; adb shell input text a; sleep 5
-    for n in 1 2 3 4 5 6; do adb shell input keyevent DEL; sleep 1; adb shell input text a; sleep 9; adb exec-out uiautomator dump /dev/tty > /tmp/index.xml 2>/dev/null; grep -q "검색결과 없음" /tmp/index.xml || break; done
-    echo "Settings can search after try $n"; adb exec-out screencap -p > shots/steps-index.png; adb shell input keyevent HOME; adb shell am force-stop com.android.settings
+    # Settings only gets ready to search after its search page opens, and shows "no results", or nothing at all, meanwhile. What
+    # comes late has pages of its own below, so this search is made by hand first, until a setting is really in the list.
+    found() { adb exec-out uiautomator dump /dev/tty 2>/dev/null | python3 -c '
+import re, sys
+nodes = re.findall(r"<node [^>]*>", sys.stdin.read())
+sys.exit(not any("settings.intelligence" in n and "EditText" not in n and re.search(r" text=\"[^\"]*[aA]", n) and "검색결과 없음" not in n for n in nodes))'; }
+    adb shell am start -W -a android.settings.APP_SEARCH_SETTINGS > /dev/null; sleep 8; adb shell input text a; sleep 5; ready=
+    for n in 1 2 3 4 5 6 7 8 9 10 11 12; do found && { ready=yes; break; }; adb shell input keyevent DEL; sleep 1; adb shell input text a; sleep 9; done
+    adb exec-out screencap -p > shots/steps-index.png; adb shell input keyevent HOME; adb shell am force-stop com.android.settings
+    if [ $ready ]; then echo "Settings can search after try $n"; else bad "Settings never showed a search result, so settings-search below says nothing about the app"; fi
     session new steps
     waitlog "did search" 90; pic steps-search 0
     waitlog "did same-words" 90; pic steps-page 0
