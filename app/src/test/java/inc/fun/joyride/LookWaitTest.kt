@@ -51,7 +51,7 @@ class LookWaitTest {
     @Test fun aTurningSignAndAnUnfinishedReadingAreNoAnswer() {
         val (loading, at) = decide(230) { Page(1, loading = it < 7000) }
         assertEquals(Verdict.MISSING, loading)
-        assertTrue("$at", at in 7000..7230)
+        assertTrue("what was loading gets a second to come after the sign: $at", at in 7900..8230)
         assertEquals("cut short every time", Verdict.UNSETTLED, decide(1700) { Page(1, whole = false) }.first)
         assertEquals("nothing could be read", Verdict.UNSETTLED, decide(230) { Page(null) }.first)
     }

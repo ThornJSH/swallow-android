@@ -23,7 +23,8 @@ internal class LookWait(private val until: Long, private val last: Long, private
      * `whole` is false when the time to read ran out before the end of the page. */
     fun look(now: Long, print: Int?, whole: Boolean, loading: Boolean) {
         seen++
-        if (print == null || print != this.print) still = now
+        // What was loading often comes a moment after its turning sign is gone, so the page is not still yet then.
+        if (print == null || print != this.print || loading) still = now
         this.print = print
         settled = print != null && whole && !loading && seen >= looks && now - still >= STILL_MS
     }
