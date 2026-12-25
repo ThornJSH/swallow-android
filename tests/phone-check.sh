@@ -7,6 +7,8 @@ mkdir -p shots
 # Whatever is wrong is written down here. The part goes on, so that one run shows everything, and fails at the end.
 : > shots/failed.txt
 bad() { echo "FAILED: $*"; echo "$*" >> shots/failed.txt; }
+# Some parts use the numbered arguments for something else later on.
+PART=$1
 same() { [ "$2" = "$3" ] || bad "$1: \"$2\" instead of \"$3\""; }
 over() { [ -s shots/failed.txt ] || { echo "== $1 PASSED"; exit 0; }; echo "== $1 FAILED"; cat shots/failed.txt; exit 1; }
 shot() { sleep "${2:-2}"; adb exec-out screencap -p > "shots/$1.png"; adb exec-out uiautomator dump /dev/tty > "shots/$1.xml" 2>/dev/null; }
@@ -222,6 +224,11 @@ if frame:
 if [ -d fake-new ] && [ "$1" = steps ]; then
     adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
     adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage; pic steps-before 6; adb shell am force-stop $P.test
+    # On a new phone the first search in Settings makes its index and says "no results" meanwhile. What comes late has pages
+    # of its own below, so this search is made once by hand, and it is written down when the index gave results.
+    adb shell am start -W -a android.settings.APP_SEARCH_SETTINGS > /dev/null; sleep 8; adb shell input text a; sleep 5
+    for n in 1 2 3 4 5 6; do adb shell input keyevent DEL; sleep 1; adb shell input text a; sleep 9; adb exec-out uiautomator dump /dev/tty > /tmp/index.xml 2>/dev/null; grep -q "검색결과 없음" /tmp/index.xml || break; done
+    echo "Settings can search after try $n"; adb exec-out screencap -p > shots/steps-index.png; adb shell input keyevent HOME; adb shell am force-stop com.android.settings
     session new steps
     waitlog "did search" 90; pic steps-search 0
     waitlog "did same-words" 90; pic steps-page 0
@@ -240,6 +247,8 @@ if [ -d fake-new ] && [ "$1" = steps ]; then
     waitlog " ready-again" 40; adb shell am force-stop $P.test; mark go
     waitlog "begin stop$" 60; sleep 2; mark stop
     waitlog "did password" 60; pic steps-password 0; waitlog scene-over 40; kill $FAKE
+    echo "== the voice comparison"; adb shell am instrument -w -e class inc.fun.joyride.VoicePrintTest $P.test/androidx.test.runner.AndroidJUnitRunner | tee shots/voiceprint.txt
+    grep -q "^OK" shots/voiceprint.txt || bad "the voice comparison failed its test"; adb logcat -d -s Joyride | grep "One comparison takes" | tail -1 | tee -a shots/voiceprint.txt
     echo "== what the page saw"; adb logcat -d -s StepsPage | grep StepsPage: | cut -c32- | tee shots/steps-page.txt
     echo "== log on the phone"; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2-
     # No send, delete, cancel or cover without a yes, and every page pressed once.
@@ -420,8 +429,8 @@ grep -q "FATAL EXCEPTION" shots/app-log.txt && bad "an app crashed"
 if [ "$1" = all ]; then
     adb shell dumpsys package $P | grep -E "versionName|SkydiveWindows" | head
     grep -E "^OK|^FAILURES|Tests run" shots/tests.txt
-    same "groups of tests that passed" "$(grep -c "^OK" shots/tests.txt)" 5
+    same "groups of tests that passed" "$(grep -c "^OK" shots/tests.txt)" 6
 elif [ ! -d fake-new ]; then bad "there was no app to check"
-else node tests/phone-verdict.mjs "$1" shots > /tmp/verdict || { cat /tmp/verdict; cat /tmp/verdict >> shots/failed.txt; [ -s /tmp/verdict ] || bad "phone-verdict.mjs could not decide"; }
+else node tests/phone-verdict.mjs "$PART" shots > /tmp/verdict || { cat /tmp/verdict; cat /tmp/verdict >> shots/failed.txt; [ -s /tmp/verdict ] || bad "phone-verdict.mjs could not decide"; }
 fi
-over "$1"
+over "$PART"

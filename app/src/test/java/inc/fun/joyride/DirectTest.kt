@@ -74,8 +74,9 @@ class DirectTest {
                 .findAll(File(engine, file).readText()).map { it.groupValues[1] } }
         assertTrue("$names", names.containsAll(listOf("click", "control_media", "tap_text", "do_steps", "wait_for", "go_back")))
         for (name in names) assertNotNull(name, LogWords.name(name))
+        // Both of the words left out below reach the log as "not_found".
         val problems = File(engine, "steps.mjs").readText().substringAfter("stepProblems = {").substringBefore("};")
-        for (code in Regex("(?m)^  ([a-z_]+):").findAll(problems).map { it.groupValues[1] }.filter { it != "no_app" })
+        for (code in Regex("(?m)^  ([a-z_]+):").findAll(problems).map { it.groupValues[1] }.filter { it !in listOf("no_app", "unsettled") })
             assertNotNull(code, LogWords.result("tap_text", code))
         for (deed in LessonWatch.Deed.entries) assertNotNull(deed.name, LogWords.result("user_touch", deed.name.lowercase()))
         for (name in listOf("user_touch", "teach_on", "teach_off", "voice_learned", "voice_again", "voice_others", "voice_compare")) assertNotNull(name, LogWords.name(name))
