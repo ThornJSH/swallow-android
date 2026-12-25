@@ -412,7 +412,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (text) notes.push(text);
     if (ended || !started || !connected || held || running || queue.length || !notes.length) return;
     policy.fresh();
-    busy(true);
+    expect();
     send({realtimeInput:{text:notes.splice(0).join('\n')}});
   }
   /** Android turned learning mode on or off. */
@@ -427,6 +427,8 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (value && running) halt();
     tell(value ? teachOn : teachOff);
   }
+  /** The model has the next move. While a place is marked it is the user's, whatever the model still says about it. */
+  function expect() { busy(!lesson); }
   /** Whose turn it is. True once the model has said something and does nothing more, until somebody goes on. */
   function wait(value) {
     clearTimeout(mute);
@@ -764,7 +766,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
         policy.answered({worked, errors, finished, tell:spoken, silent:teach});
         send({toolResponse:{functionResponses}});
         // What was done is on the screen. Now the model thinks about the next step.
-        busy(!finished);
+        if (finished) busy(false); else expect();
       }
     }
     tell();
@@ -814,7 +816,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
       wait(false);
       unanswered = false;
       // The first word is a sign of life. More may come before the turn is over.
-      if (!talked) busy(true);
+      if (!talked) expect();
       talked = true;
     }
     if (sound) policy.sound();
@@ -877,7 +879,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
       if (queue.length >= 16 || toolCall.functionCalls.length > 16) throw Error('Too many pending function calls');
       wait(false);
       unanswered = false;
-      busy(toolCall.functionCalls.some(f => f?.name !== 'task_done'));
+      if (toolCall.functionCalls.some(f => f?.name !== 'task_done')) expect(); else busy(false);
       queue.push({link, calls:toolCall.functionCalls.map(({id, name, args}) => ({id, name, args, paused, quit:quitting}))});
       if (policy.acting(toolCall.functionCalls.every(f => f?.name === 'task_done')) === 'dropped') caption = '';
       void drain();

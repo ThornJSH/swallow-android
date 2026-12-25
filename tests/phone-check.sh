@@ -380,7 +380,8 @@ PY
     lesson icon; press "$ICON"; told 8; pic teach-opened 0; page
     echo "== the user wants help again"; bird; pic teach-menu-help 0; entry 1 help; told 3; adb logcat -c; mark go; waitlog helped 30; same "what was pressed for the user" "$(adb logcat -d -s StepsPage | grep -o "StepsPage: .*" | tr -d '\r')" "StepsPage: add 1"; pic teach-helped 0
     echo "== and learning again"; bird; entry 1 teach; told 3; adb logcat -c; mark go; waitlog scene-over 30; same "touches after learning came back" "$(adb logcat -d -s StepsPage | grep -c "StepsPage: ")" 0
-    bird; entry 0 end; sleep 3; kill $FAKE; adb shell run-as $P cat shared_prefs/account.xml | grep teach; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_
+    bird; entry 0 end; sleep 3; kill $FAKE; adb shell run-as $P cat shared_prefs/account.xml | grep teach; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_ | tee /tmp/teach-actions.txt
+    same "times the app asked to wait while a place was marked" "$(awk '/^slow_answer/ && last ~ /^point_to ok/ { n++ } { last = $0 } END { print n + 0 }' /tmp/teach-actions.txt)" 0
     adb shell am start -W -n $A > /dev/null; sleep 4; tap "더 보기"; sleep 2; tap "실행 기록"; pic log 2; tap "복사하기"; pic log-copied 1
     adb shell am start -W -n $A > /dev/null; sleep 2; pic teach-home 0; tap "대신 눌러 주기"; pic teach-home-help 2; adb shell run-as $P cat shared_prefs/account.xml | grep teach
 fi

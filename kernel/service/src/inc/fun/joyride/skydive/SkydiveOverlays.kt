@@ -118,6 +118,8 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
 
     fun dismissGreeting() = pointer.dismissGreeting()
 
+    /** It already says what is going on. */
+    val explains get() = waits
     private var waits = false
     private val calm = Runnable { if (waits) { waits = false; banner.standing = null } }
     /** Stays until the assistant says or shows something, but not for long. A new page does not take it away. */
@@ -161,9 +163,9 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
         ink.clear()
         pointer.targetChanged(available)
         // The keyboard opening is no reason to take an instruction away.
-        val waits = slow?.takeIf(banner::shows)
+        val late = slow?.takeIf(banner::shows)
         banner.standing.let { if (it != null && available) banner.standing = it else banner.dismiss() }
-        if (waits != null && available) banner.show(waits, persistent = true)
+        if (late != null && available) banner.show(late, persistent = true)
     }
 
     fun showEndPill(message: String): Boolean {

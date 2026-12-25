@@ -410,7 +410,7 @@ class SkydiveForeground : android.app.Service() {
     private val watchSlow = object : Runnable {
         override fun run() {
             if (active !== this@SkydiveForeground) return
-            val sign = peer?.slowness(asks = menuOpen || confirm?.open == true) ?: SlowAnswer.Sign.NONE
+            val sign = peer?.slowness(asks = menuOpen || confirm?.open == true || controls?.explains == true) ?: SlowAnswer.Sign.NONE
             if (sign != slowness) {
                 slowness = sign
                 controls?.slow(if (sign == SlowAnswer.Sign.WAIT) getString(R.string.slow_wait) else null)

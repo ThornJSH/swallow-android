@@ -474,6 +474,25 @@ test('the phone knows from when on somebody waits for the model, and when nobody
   p.session.stop();
 });
 
+test('while a place is marked it is the turn of the learner, and after the press that of the model', async () => {
+  const p = await phone({model:{teach:true}, direct:() => ({code:'ok', words:'다음'})}), last = () => p.busy.at(-1);
+  await p.begin();
+  await hears(p, '다음으로 가고 싶어');
+  assert.equal(last(), true);
+  await p.tool({id:'m', name:'point_to', args:{text:'다음', instruction:'다음을 눌러 보세요'}});
+  await until(() => p.answers().length === 1);
+  assert.equal(last(), false, 'the mark is on the screen, so nobody has to wait');
+  await p.session.receive({serverContent:{sound:true, outputTranscription:{text:'다음을 눌러 보세요.'}}});
+  assert.equal(last(), false);
+  await hears(p, '이게 뭐야?');
+  assert.equal(last(), true, 'a question wants an answer');
+  await says(p, '다음 쪽으로 가는 단추예요.');
+  assert.equal(last(), false);
+  void p.session.did('pressed');
+  await until(() => last() === true, 'the next place takes a while');
+  p.session.stop();
+});
+
 test('silence is for what is done, not for what the user still has to choose', () => {
   assert.match(doneDeclaration.description, /Not when something is left that only the user can choose or do/);
   assert.match(systemPrompt('needed'), /말없이 끝내지 말고 무엇이 필요한지 묻습니다/);
