@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {openSkydive} from '../kernel/runtime/skydive/android.mjs';
 import {systemPrompt} from '../kernel/runtime/skydive/prompt.mjs';
 import {deed} from '../kernel/runtime/skydive/teach.mjs';
-import {captionTail, functionDeclarations, geminiSession, planCall, setupMessage} from '../kernel/runtime/skydive/gemini.mjs';
+import {SILENT, captionTail, doneDeclaration, functionDeclarations, geminiSession, planCall, setupMessage} from '../kernel/runtime/skydive/gemini.mjs';
 
 const config = {model:'gemini-3.8-live'};
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -16,7 +16,7 @@ async function until(check, message = 'condition') {
 // immediately, with a clock that jumps instead of waiting.
 async function phone({device = {}, direct = () => ({code:'ok'}), task = '', autoFrame = true, model = {}} = {}) {
   let clock = 1_800_000_000_000, window = 1, picture;
-  const directs = [], limited = [], logged = [], calls = [], sent = [], log = [], gates = [], moods = [];
+  const directs = [], limited = [], logged = [], floors = [], calls = [], sent = [], log = [], gates = [], moods = [];
   const stream = await openSkydive('phone', async (_, {method, params}) => {
     if (method === 'skydive_open') return {app:'phone', stream_id:'s', cursor:true, foreground:true, live_voice:true, ink:true};
     if (method === 'skydive_frame') return picture;
@@ -37,7 +37,7 @@ async function phone({device = {}, direct = () => ({code:'ok'}), task = '', auto
     requestFrame:delay => { log.push(['capture', delay]); if (autoFrame) setTimeout(() => shoot({advance:delay + 5}), 1); },
     reconnect:() => log.push('reconnect'), switched:(name, talking) => log.push(['switched', name, talking]),
     direct:async (name, args) => { directs.push([name, args]); return direct(name, args); },
-    limited:kind => limited.push(kind), log:(...entry) => logged.push(entry), voice:s => gates.push(s), cue:c => moods.push(c), now:() => clock});
+    limited:kind => limited.push(kind), log:(...entry) => logged.push(entry), voice:s => gates.push(s), cue:c => moods.push(c), floor:v => floors.push(v), now:() => clock});
   const tool = (...functionCalls) => session.receive({toolCall:{functionCalls}});
   const answers = () => sent.filter(e => e.toolResponse).map(e => e.toolResponse.functionResponses);
   async function begin() {
@@ -46,7 +46,7 @@ async function phone({device = {}, direct = () => ({code:'ok'}), task = '', auto
     await shoot();
     clock += 1000;
   }
-  return {session, stream, directs, limited, logged, calls, sent, log, gates, moods, shoot, tool, answers, begin,
+  return {session, stream, directs, limited, logged, floors, calls, sent, log, gates, moods, shoot, tool, answers, begin,
     pass:ms => { clock += ms; }, changeWindow() { window++; stream.redirect({forgetPictures:true}); }};
 }
 
@@ -382,6 +382,69 @@ test('only when needed: task_done asks for silence and drops what is said anyway
   assert.deepEqual(p.gates, ['hold', 'drop', 'play']);
   assert.deepEqual(labels(p), ['오후 세 시입니다.']);
   p.session.stop();
+});
+
+const prods = p => p.sent.filter(e => e.realtimeInput?.text === SILENT).length;
+test('a model that acts and then stops without a word is asked once whether something is left', async () => {
+  const p = await phone();
+  await p.begin();
+  await hears(p, '설정에서 하나 골라 줘');
+  await act(p);
+  await p.session.receive({serverContent:{turnComplete:true}});
+  assert.equal(prods(p), 0, 'it may still go on by itself');
+  await until(() => prods(p) === 1, 'the question to the model').catch(() => until(() => prods(p) === 1, 'the question to the model'));
+  assert.deepEqual(p.logged.at(-1), ['silent_stop', 'ok', 0]);
+  // It is not asked again before the user has spoken, whatever it does.
+  await act(p, 'click', {x:6, y:6});
+  await p.session.receive({serverContent:{turnComplete:true}});
+  await new Promise(r => setTimeout(r, 3200));
+  assert.equal(prods(p), 1);
+  p.session.stop();
+});
+
+test('nobody is asked after task_done, a sentence, the next action, a stop or while the user learns', async () => {
+  const done = await phone(), spoke = await phone(), goes = await phone(), quit = await phone(), learns = await phone({model:{teach:true}}), idle = await phone();
+  for (const p of [done, spoke, goes, quit, learns, idle]) { await p.begin(); await hears(p, '부탁해'); }
+  for (const p of [done, spoke, goes, quit]) await act(p);
+  await done.tool({id:'d', name:'task_done'});
+  await until(() => done.answers().length === 2);
+  await done.session.receive({serverContent:{turnComplete:true}});
+  await says(spoke, '어떤 것으로 할까요?');
+  await goes.session.receive({serverContent:{turnComplete:true}});
+  await act(goes, 'click', {x:6, y:6});
+  await quit.session.receive({serverContent:{turnComplete:true}});
+  quit.session.quit();
+  await learns.session.receive({serverContent:{turnComplete:true}});
+  await idle.session.receive({serverContent:{turnComplete:true}});
+  await new Promise(r => setTimeout(r, 3200));
+  for (const [name, p] of Object.entries({done, spoke, goes, quit, learns, idle})) { assert.equal(prods(p), 0, name); p.session.stop(); }
+});
+
+test('the phone knows when the model waits for an answer, and the log says so without a word of it', async () => {
+  const p = await phone();
+  await p.begin();
+  await hears(p, '바꿔 줘');
+  await act(p);
+  await says(p, '어떤 것으로 할까요?');
+  assert.deepEqual(p.floors, [true]);
+  assert.deepEqual(p.logged.at(-1), ['waits_for_you', 'asked', 0]);
+  await hears(p, '두 번째');
+  assert.deepEqual(p.floors, [true, false]);
+  await says(p, '두 번째로 할게요.');
+  assert.deepEqual(p.logged.at(-1), ['waits_for_you', 'told', 0]);
+  await act(p, 'click', {x:6, y:6});
+  assert.deepEqual(p.floors, [true, false, true, false]);
+  // After task_done nobody waits, even if something is still said.
+  await p.tool({id:'d', name:'task_done'});
+  await until(() => p.answers().length === 3);
+  await says(p, '네.');
+  assert.deepEqual(p.floors, [true, false, true, false]);
+  p.session.stop();
+});
+
+test('silence is for what is done, not for what the user still has to choose', () => {
+  assert.match(doneDeclaration.description, /Not when something is left that only the user can choose or do/);
+  assert.match(systemPrompt('needed'), /말없이 끝내지 말고 무엇이 필요한지 묻습니다/);
 });
 
 test('only when needed: silence after task_done does not swallow the next answer', async () => {

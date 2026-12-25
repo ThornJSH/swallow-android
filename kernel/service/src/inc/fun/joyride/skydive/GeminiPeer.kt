@@ -27,16 +27,28 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
     private var audio: SoundRoute? = null
     @Volatile private var echoes = false
     private var microphone: VoiceInput? = null
+    /** The model said its sentence and it is the turn of the user, for a while. */
+    @Volatile private var awaitedUntil = 0L
     /** Only the first voice goes to Gemini. Null when the user wants everybody to be heard. */
     private val check = if (voice && settings.oneVoice) VoiceCheck(
         open = { VoicePrint.open { owner.assets.open("voice/voiceprint.bin").use { it.readBytes() } } },
-        send = ::sound, speaking = { speaker?.speaking == true }, report = { main.post { if (!closed) owner.voice(it) } }) else null
+        send = ::sound, speaking = { speaker?.speaking == true }, awaited = ::awaited,
+        report = { main.post { if (!closed) owner.voice(it) } }) else null
+    private fun awaited(): Boolean {
+        val now = SystemClock.uptimeMillis()
+        if (now >= awaitedUntil) return false
+        // The question is still being read out. The time to answer begins after it.
+        if (speaker?.speaking == true) { awaitedUntil = now + ANSWER_MS; return false }
+        return true
+    }
     val knowsVoice get() = check?.knows == true
     fun otherVoice() { check?.again() }
+    /** How long the last speech was that did not go out, and one word for how close it came. */
+    fun lostVoice() = check?.let { (if (it.lostNearly) "nearly" else "held_back") to it.lostMs } ?: ("held_back" to 0L)
     /** One plain line for the log on this phone. */
     fun voiceLog(log: (String, String, Long) -> Unit) = check?.run {
         if (slowestMs > 0) log("voice_compare", "ok", slowestMs)
-        if (refusedMs > 0) log("voice_others", "held_back", refusedMs)
+        if (refusedMs > 0) log("voice_total", "held_back", refusedMs)
     }
     @Volatile private var speaker: VoiceOutput? = null
     @Volatile private var screen: GeminiScreen? = null
@@ -49,7 +61,8 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         reopen = { ready = false; scope.launch { if (!closed) socket?.connect() } },
         captureFrame = { delay -> screen?.request(delay) },
         speechGate = { gate.apply(it) }, showCue = owner::cue, modelSwitched = owner::switched,
-        runDirect = { name, params, done -> owner.direct(name, params, done = done) }, limitReached = owner::limited, logAction = owner::log)
+        runDirect = { name, params, done -> owner.direct(name, params, done = done) }, limitReached = owner::limited,
+        awaitAnswer = { awaitedUntil = if (it) SystemClock.uptimeMillis() + ANSWER_MS else 0 }, logAction = owner::log)
     /** As chosen when the session began. The end message names the same time. */
     val quietChoice = settings.quiet
     private val quiet = QuietEnd(quietChoice.ms, SystemClock.uptimeMillis())
@@ -275,5 +288,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
     private companion object {
         const val MAX_MESSAGE = 8 * 1024 * 1024
         const val LEARNER_MS = 180_000L
+        /** Longer than it takes to think about a question. Later, whoever speaks may talk to somebody else again. */
+        const val ANSWER_MS = 20_000L
     }
 }

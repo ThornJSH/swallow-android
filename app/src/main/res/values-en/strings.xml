@@ -254,7 +254,7 @@
     <string name="muted_now">Microphone off. Press the swallow to turn it on again.</string>
     <string name="unmuted_now">Microphone on.</string>
     <string name="voice_learned">I will listen to this voice only. Press the swallow to change it.</string>
-    <string name="voice_other">That sounded like another voice, so I did not listen. To change it, press the swallow and choose “Listen to another voice”.</string>
+    <string name="voice_other">That sounded like another voice, so I did not listen. Say it again, or press the swallow and choose “Listen to another voice”.</string>
     <string name="voice_again">I will listen to the voice that speaks next.</string>
     <string name="voice_missing">This phone can\'t tell voices apart, so I listen to everybody.</string>
     <string name="usage_title">Usage</string>
@@ -324,6 +324,12 @@
     <string name="log_voice_learned">First voice remembered</string>
     <string name="log_voice_again">Listen to another voice</string>
     <string name="log_voice_others">Other voices</string>
+    <string name="log_voice_total">Other voices (all)</string>
+    <string name="log_result_nearly">Close, but not sent</string>
+    <string name="log_waits_for_you">Spoke and waits for you</string>
+    <string name="log_result_asked">Asked</string>
+    <string name="log_result_told">Told</string>
+    <string name="log_silent_stop">Stopped without a word, checked again</string>
     <string name="log_voice_compare">Comparing voices</string>
     <string name="log_teach_off">Learning mode off</string>
     <string name="log_user_touch">Pressed by the user</string>

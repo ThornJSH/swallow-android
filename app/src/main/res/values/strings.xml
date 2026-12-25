@@ -262,7 +262,7 @@
     <string name="muted_now">마이크를 껐어요. 제비를 누르면 다시 켤 수 있어요.</string>
     <string name="unmuted_now">마이크를 켰어요.</string>
     <string name="voice_learned">이제 이 목소리만 들을게요. 바꾸려면 제비를 누르세요.</string>
-    <string name="voice_other">처음과 다른 목소리로 들려서 듣지 않았어요. 바꾸려면 제비를 누르고 ‘다른 목소리로 바꾸기’를 고르세요.</string>
+    <string name="voice_other">다른 목소리로 들려서 듣지 않았어요. 한 번 더 말하거나, 제비를 누르고 ‘다른 목소리로 바꾸기’를 고르세요.</string>
     <string name="voice_again">다음에 말하는 목소리를 들을게요.</string>
     <string name="voice_missing">이 휴대폰에서는 목소리를 구별하지 못해서 모든 목소리를 들어요.</string>
     <string name="usage_title">사용량</string>
@@ -332,6 +332,12 @@
     <string name="log_voice_learned">처음 목소리 기억함</string>
     <string name="log_voice_again">다른 목소리로 바꾸기</string>
     <string name="log_voice_others">다른 목소리</string>
+    <string name="log_voice_total">다른 목소리(모두)</string>
+    <string name="log_result_nearly">비슷했지만 보내지 않음</string>
+    <string name="log_waits_for_you">제비가 말하고 기다림</string>
+    <string name="log_result_asked">물어봄</string>
+    <string name="log_result_told">말함</string>
+    <string name="log_silent_stop">말없이 멈춰서 다시 확인함</string>
     <string name="log_voice_compare">목소리 비교</string>
     <string name="log_teach_off">배우기 모드 끔</string>
     <string name="log_user_touch">직접 누름</string>

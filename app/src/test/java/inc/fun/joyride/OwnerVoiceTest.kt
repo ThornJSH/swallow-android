@@ -24,7 +24,8 @@ class OwnerVoiceTest {
         val out = mutableListOf<ByteArray>()
         val news = mutableListOf<OwnerVoice.News>()
         var assistant = false
-        val voice = OwnerVoice(::describe, { pcm, _ -> out.add(pcm) }, behind, { assistant }, { news.add(it) })
+        var awaited = false
+        val voice = OwnerVoice(::describe, { pcm, _ -> out.add(pcm) }, behind, { assistant }, { awaited }, { news.add(it) })
         private var serial = 0
         /** Says something and returns how many of its chunks came out as they were. */
         fun say(who: Int, chunks: Int, rest: Int = 20): Int {
@@ -148,7 +149,7 @@ class OwnerVoiceTest {
         assertEquals(40, phone.say(YOU, 40))
         phone.voice.understood()
         phone.quiet(1)
-        assertEquals(listOf(LEARNED, LEARNED), phone.news)
+        assertEquals(listOf(LEARNED, OTHER, LEARNED), phone.news)
         assertEquals(0, phone.say(ME, 40))
         assertEquals(40, phone.say(YOU, 40))
     }
@@ -157,7 +158,7 @@ class OwnerVoiceTest {
         val phone = Phone()
         phone.learn()
         phone.say(YOU, 45)
-        assertEquals(1, phone.news.count { it == OTHER } + 1)
+        assertEquals(1, phone.news.count { it == OTHER })
         repeat(8) { phone.say(YOU, 45) }
         assertEquals(1, phone.news.count { it == OTHER })
         phone.say(ME, 20)
@@ -167,6 +168,61 @@ class OwnerVoiceTest {
         phone.quiet(1500)
         repeat(3) { phone.say(YOU, 45) }
         assertEquals(2, phone.news.count { it == OTHER })
+    }
+
+    @Test fun evenOneShortWordIsNotLostWithoutASign() {
+        val phone = Phone()
+        phone.learn()
+        phone.say(YOU, 8)
+        assertEquals(listOf(LEARNED, OTHER), phone.news)
+        assertEquals(8, phone.voice.lostChunks)
+        assertFalse(phone.voice.lostNearly)
+        // Others who talk to each other are no reason to say it again and again.
+        repeat(5) { phone.say(YOU, 8) }
+        assertEquals(1, phone.news.count { it == OTHER })
+        // While an answer is awaited every one counts, but not twice within three seconds.
+        phone.awaited = true
+        phone.quiet(75)
+        phone.say(YOU, 8)
+        assertEquals(2, phone.news.count { it == OTHER })
+        phone.say(YOU, 8)
+        assertEquals(2, phone.news.count { it == OTHER })
+        phone.quiet(75)
+        phone.say(YOU, 8)
+        assertEquals(3, phone.news.count { it == OTHER })
+        // What was heard needs no sign, and neither does a cough.
+        phone.quiet(75)
+        phone.say(ME, 8)
+        phone.say(YOU, 3)
+        assertEquals(3, phone.news.count { it == OTHER })
+    }
+
+    @Test fun theAssistantOutOfTheSpeakerIsNobodyWhoIsNotHeard() {
+        val phone = Phone()
+        phone.learn()
+        phone.assistant = true
+        repeat(3) { assertEquals(0, phone.say(YOU, 60)) }
+        assertEquals(listOf(LEARNED), phone.news)
+        assertEquals(180, phone.voice.refused)
+    }
+
+    @Test fun theLogCanTellACloseVoiceFromAStrangeOne() {
+        fun like(alike: Float) = floatArrayOf(alike, sqrt(1 - alike * alike), 0f, 0f)
+        val needed = OwnerVoice.needed(2f)
+        for ((alike, nearly) in listOf(needed - .03f to true, needed - .2f to false)) {
+            var now = like(1f)
+            val voice = OwnerVoice({ now }, { _, _ -> })
+            repeat(10) { voice.hear(ByteArray(CHUNK)) }
+            repeat(40) { voice.hear(chunk(ME)) }
+            repeat(20) { voice.hear(ByteArray(CHUNK)) }
+            voice.understood()
+            voice.hear(ByteArray(CHUNK))
+            now = like(alike)
+            repeat(30) { voice.hear(chunk(YOU)) }
+            repeat(20) { voice.hear(ByteArray(CHUNK)) }
+            assertEquals(30, voice.lostChunks)
+            assertEquals("$alike", nearly, voice.lostNearly)
+        }
     }
 
     @Test fun aSlowPhoneComparesLessOften() {

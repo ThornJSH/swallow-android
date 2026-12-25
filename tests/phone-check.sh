@@ -230,9 +230,11 @@ if [ -d fake-new ] && [ "$1" = steps ]; then
 import re, sys
 nodes = re.findall(r"<node [^>]*>", sys.stdin.read())
 sys.exit(not any("settings.intelligence" in n and "EditText" not in n and re.search(r" text=\"[^\"]*[aA]", n) and "검색결과 없음" not in n for n in nodes))'; }
+    # Without a keyboard the letters arrive as they are. The Korean one would make something else of them.
+    board=$(adb shell settings get secure default_input_method | tr -d '\r'); adb shell ime disable "$board" > /dev/null
     adb shell am start -W -a android.settings.APP_SEARCH_SETTINGS > /dev/null; sleep 8; adb shell input text a; sleep 5; ready=
     for n in 1 2 3 4 5 6 7 8 9 10 11 12; do found && { ready=yes; break; }; adb shell input keyevent DEL; sleep 1; adb shell input text a; sleep 9; done
-    adb exec-out screencap -p > shots/steps-index.png; adb shell input keyevent HOME; adb shell am force-stop com.android.settings
+    adb exec-out screencap -p > shots/steps-index.png; adb shell ime enable "$board" > /dev/null; adb shell ime set "$board" > /dev/null; adb shell input keyevent HOME; adb shell am force-stop com.android.settings
     if [ $ready ]; then echo "Settings can search after try $n"; else bad "Settings never showed a search result, so settings-search below says nothing about the app"; fi
     session new steps
     waitlog "did search" 90; pic steps-search 0

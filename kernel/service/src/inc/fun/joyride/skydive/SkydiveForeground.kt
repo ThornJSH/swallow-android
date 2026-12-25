@@ -209,7 +209,10 @@ class SkydiveForeground : android.app.Service() {
         when (report) {
             VoiceCheck.Report.READY -> Log.i("Joyride", "Voice comparison is ready")
             VoiceCheck.Report.LEARNED -> { log("voice_learned", "ok"); controls?.announce(getString(R.string.voice_learned)) }
-            VoiceCheck.Report.OTHER -> { log("voice_others", "held_back"); controls?.announce(getString(R.string.voice_other)) }
+            VoiceCheck.Report.OTHER -> {
+                peer?.lostVoice()?.let { (word, ms) -> log("voice_others", word, ms) }
+                controls?.announce(getString(R.string.voice_other))
+            }
             VoiceCheck.Report.MISSING -> { log("voice_compare", "failed"); controls?.announce(getString(R.string.voice_missing)) }
         }
     }

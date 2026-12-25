@@ -9,11 +9,13 @@ import kotlin.math.sqrt
  * What is kept are 192 numbers for that one voice, in memory only. Other voices are compared and forgotten.
  * Everything except `understood` and `again` runs on one thread, in 40 ms chunks of 16 kHz PCM16. */
 internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, private val send: (ByteArray, Boolean) -> Unit,
-    private val behind: () -> Boolean = { false }, private val speaking: () -> Boolean = { false }, private val tell: (News) -> Unit = {}) {
+    private val behind: () -> Boolean = { false }, private val speaking: () -> Boolean = { false },
+    /** The assistant has said something and waits for an answer. */
+    private val awaited: () -> Boolean = { false }, private val tell: (News) -> Unit = {}) {
     enum class News { LEARNED, OTHER }
 
-    /** `early` was already sent as silence, before anybody knew that speech begins. */
-    private class Chunk(val pcm: ByteArray, val loud: Boolean, val early: Boolean = false)
+    /** `early` was already sent as silence, before anybody knew that speech begins. `echo`: the assistant spoke meanwhile. */
+    private class Chunk(val pcm: ByteArray, val loud: Boolean, val early: Boolean = false, val echo: Boolean = false)
     private val edges = SpeechEdges()
     private val before = ArrayDeque<Chunk>()
     /** The speech since it began, as far as it still matters. The last `waiting` of it are not decided. */
@@ -29,6 +31,10 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
     private var now = 0L
     private var ownerAt = 0L
     private var strange = 0
+    /** Of the speech since it began: what went out, what was held back, and how close that came. */
+    private var passed = 0
+    private var lost = 0
+    private var closest = -1f
     private var toldAt = -TELL_AGAIN
     private var told = false
     @Volatile private var sure = false
@@ -36,6 +42,11 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
     @Volatile private var forget = false
     /** Speech that was held back, in chunks. Only for tests and the log. */
     var refused = 0
+        private set
+    /** The speech that was held back last: how long it was, and whether it almost was the known voice. Set before `tell`. */
+    var lostChunks = 0
+        private set
+    var lostNearly = false
         private set
 
     /** Gemini wrote down words or did something, so what it heard before was somebody talking to it and no noise. */
@@ -66,7 +77,7 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
             if (before.size > BEFORE) before.removeFirst()
             return
         }
-        speech.addLast(Chunk(pcm, loud))
+        speech.addLast(Chunk(pcm, loud, echo = speaking()))
         waiting++
         fresh++
         if (!edges.talking) return finish()
@@ -96,6 +107,8 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
         val score = compare()
         release(waiting - fresh, best(last, score))
         release(waiting, score)
+        // Nothing of it was heard. Even one short word must not get lost without a sign.
+        if (passed == 0 && lost >= A_WORD) missed()
         talking = false
         speech.clear()
         edges.reset()
@@ -112,6 +125,9 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
         fresh = 0
         last = null
         skipped = false
+        passed = 0
+        lost = 0
+        closest = -1f
     }
 
     private fun best(a: Float?, b: Float?) = if (a == null) b else if (b == null) a else maxOf(a, b)
@@ -122,15 +138,28 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
         for (chunk in speech.subList(speech.size - waiting, speech.size - waiting + count)) {
             if (mine) send(chunk.pcm, chunk.loud) else if (!chunk.early) send(ByteArray(chunk.pcm.size), false)
             if (!chunk.loud || !sure) continue
-            if (mine) { strange = 0; told = false } else { strange++; refused++ }
+            if (mine) { strange = 0; told = false; passed++ }
+            else {
+                refused++
+                // What comes back out of the speaker is nobody who waits for an answer.
+                if (!chunk.echo) { strange++; lost++; closest = maxOf(closest, score ?: -1f) }
+            }
         }
         waiting -= count
-        // Perhaps the owner is not recognized. A person who speaks to the phone in vain has to learn why.
-        if (strange >= TELL_AFTER && !told && now - toldAt >= TELL_AGAIN) {
-            told = true
-            toldAt = now
-            tell(News.OTHER)
-        }
+        if (strange >= TELL_AFTER) missed()
+    }
+
+    /** Perhaps the owner is not recognized. A person who speaks to the phone in vain has to learn it at once: every time
+     * while an answer is awaited. Otherwise others are talking to each other, and one sign a minute is enough.
+     * Asking less of the voice that says it again was measured too: it let more strangers in and not one owner, see 시험기록. */
+    private fun missed() {
+        val since = now - toldAt
+        if (if (awaited()) since < TELL_NEXT else told || since < TELL_AGAIN) return
+        told = true
+        toldAt = now
+        lostChunks = maxOf(lost, 1)
+        lostNearly = closest >= -NEARLY
+        tell(News.OTHER)
     }
 
     /** How much more than needed the last moments sound like the owner. Below 0 it is somebody else. */
@@ -177,6 +206,10 @@ internal class OwnerVoice(private val describe: (ShortArray) -> FloatArray?, pri
         private const val UNSURE = 75L
         private const val TELL_AFTER = 50
         private const val TELL_AGAIN = 1500L
+        private const val TELL_NEXT = 75L
+        /** Less than this can be a cough or a cup. */
+        private const val A_WORD = 5
+        private const val NEARLY = .1f
 
         /** Short words say less about a voice, so less is asked of them. See 시험기록 for the measurements. */
         fun needed(seconds: Float) = SHORT + (LONG - SHORT) * ((seconds - .3f) / .4f).coerceIn(0f, 1f)
@@ -234,7 +267,7 @@ internal class SpeechEdges {
 
 /** Runs OwnerVoice next to the microphone, which must never wait. Without `open` working everything passes, as if it were switched off. */
 internal class VoiceCheck(private val open: () -> VoicePrint?, private val send: (ByteArray, Boolean) -> Unit, private val speaking: () -> Boolean = { false },
-    private val report: (Report) -> Unit) : AutoCloseable {
+    private val awaited: () -> Boolean = { false }, private val report: (Report) -> Unit) : AutoCloseable {
     enum class Report { READY, MISSING, LEARNED, OTHER }
     private val queue = LinkedBlockingQueue<Any>()
     private val level = VoiceLevel()
@@ -246,6 +279,11 @@ internal class VoiceCheck(private val open: () -> VoicePrint?, private val send:
     /** The longest comparison, and how much speech of other people stayed here. For the log on this phone. */
     @Volatile var slowestMs = 0L
         private set
+    /** About the speech behind the last OTHER. */
+    @Volatile var lostMs = 0L
+        private set
+    @Volatile var lostNearly = false
+        private set
     val refusedMs get() = (owner?.refused ?: 0) * 40L
 
     private val thread = Thread({
@@ -253,8 +291,9 @@ internal class VoiceCheck(private val open: () -> VoicePrint?, private val send:
         val voice = print?.let { OwnerVoice(describe = { sound ->
             val began = System.nanoTime()
             it.describe(sound).also { slowestMs = maxOf(slowestMs, (System.nanoTime() - began) / 1_000_000) }
-        }, send = send, behind = { queue.size > BEHIND }, speaking = speaking, tell = { news ->
+        }, send = send, behind = { queue.size > BEHIND }, speaking = speaking, awaited = awaited, tell = { news ->
             if (news == OwnerVoice.News.LEARNED) knows = true
+            else owner?.let { lostMs = it.lostChunks * 40L; lostNearly = it.lostNearly }
             report(if (news == OwnerVoice.News.LEARNED) Report.LEARNED else Report.OTHER)
         }) }
         owner = voice
