@@ -51,7 +51,7 @@ async function start({task = '', ...config}) {
       const id = ++hostSerial;
       pending.set(id, resolve);
       runDirect(id, name, JSON.stringify(args));
-    }), voice:speechGate, cue:showCue, busy:showBusy, showAwake, chirp, speaking, voiced,
+    }), voice:speechGate, cue:showCue, busy:showBusy, showAwake, chirp, speaking:isSpeaking, voiced,
   });
 }
 async function receiveNative({type, value, id}) {

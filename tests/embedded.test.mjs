@@ -20,7 +20,7 @@ test('the joined program runs a whole session through its native bridge', async 
     endCall:code => ends.push(code), sendMessage:text => sent.push(JSON.parse(text)), reopen() {},
     modelSwitched() {}, limitReached:kind => limits.push(kind), logAction:(...entry) => logged.push(entry),
     runDirect:(id, name, args) => directs.push({id, name, args:JSON.parse(args)}), speechGate:state => gates.push(state), showCue:kind => cues.push(kind), showBusy(value) { assert.equal(typeof value, 'boolean'); },
-    showAwake() {}, chirp() {}, speaking:() => false, voiced:() => false,
+    showAwake() {}, chirp() {}, isSpeaking:() => false, voiced:() => false,
     captureFrame:ms => captures.push(ms), alarm:(id, ms) => timers.set(id, ms), cancelAlarm:id => timers.delete(id),
     dispatch:(id, method, params) => dispatched.push({id, method, params:JSON.parse(params)}),
   });
@@ -64,7 +64,7 @@ test('the joined program points at a place and goes on when the user pressed it'
   const sent = [], ends = [], captures = [], directs = [], logged = [], timers = new Map();
   const context = vm.createContext({
     randomUUID:() => 'id' + ++serial, takeMessage:() => message, activate() {}, endCall:code => ends.push(code), sendMessage:text => sent.push(JSON.parse(text)),
-    reopen() {}, modelSwitched() {}, limitReached() {}, logAction(...entry) { assert.deepEqual(entry.map(part => typeof part), ['string', 'string', 'number']); logged.push(entry); }, speechGate() {}, showCue() {}, showBusy() {}, showAwake() {}, chirp() {}, speaking:() => false, voiced:() => false, captureFrame:ms => captures.push(ms),
+    reopen() {}, modelSwitched() {}, limitReached() {}, logAction(...entry) { assert.deepEqual(entry.map(part => typeof part), ['string', 'string', 'number']); logged.push(entry); }, speechGate() {}, showCue() {}, showBusy() {}, showAwake() {}, chirp() {}, isSpeaking:() => false, voiced:() => false, captureFrame:ms => captures.push(ms),
     runDirect:(id, name, args) => directs.push({id, name, args:JSON.parse(args)}), alarm:(id, ms) => timers.set(id, ms), cancelAlarm:id => timers.delete(id), dispatch() {},
   });
   vm.runInContext(source, context);
@@ -86,5 +86,56 @@ test('the joined program points at a place and goes on when the user pressed it'
   await picture(Date.now() + 5000);
   assert.match(JSON.stringify(sent.at(-1)), /짚어 준 곳을 눌렀습니다/);
   assert.deepEqual(logged.at(-1), ['user_touch', 'pressed', 0]);
+  assert.deepEqual(ends, []);
+});
+
+test('nothing in the joined program hides a function of the phone', () => {
+  const names = [...readFileSync(new URL('../kernel/service/src/inc/fun/joyride/skydive/SkydiveCalls.kt', import.meta.url), 'utf8')
+    .matchAll(/engine\.function\("(\w+)"\)/g)].map(found => found[1]);
+  assert.ok(names.length > 15);
+  const context = vm.createContext(Object.fromEntries(names.map(name => [name, () => {}])));
+  vm.runInContext(source, context);
+  // All modules share one scope, so a text called like a function of the phone would be called in its place.
+  for (const name of names) assert.equal(vm.runInContext(`typeof ${name} === 'function' && ${name} === globalThis.${name}`, context), true, name);
+});
+
+test('the joined program rests, stays away from other people and hears its name', async () => {
+  let message = '', serial = 0, clock = 1e6, chirps = 0;
+  const sent = [], ends = [], awake = [], logged = [], dispatched = [], directs = [], timers = new Map();
+  const context = vm.createContext({
+    randomUUID:() => 'id' + ++serial, takeMessage:() => message, activate() {}, endCall:code => ends.push(code), sendMessage:text => sent.push(JSON.parse(text)),
+    reopen() {}, modelSwitched() {}, limitReached() {}, logAction(...entry) { assert.deepEqual(entry.map(part => typeof part), ['string', 'string', 'number']); logged.push(entry.slice(0, 2).join(' ')); },
+    speechGate() {}, showCue() {}, showBusy() {}, showAwake(value) { assert.equal(typeof value, 'boolean'); awake.push(value); }, chirp() { chirps++; }, isSpeaking:() => false, voiced:() => false,
+    captureFrame() {}, runDirect:(id, name) => directs.push(name), alarm:(id, ms) => timers.set(id, clock + ms), cancelAlarm:id => timers.delete(id), dispatch:(id, method) => dispatched.push(method),
+    clock:() => clock,
+  });
+  vm.runInContext(source + '\nDate.now = () => clock();', context);
+  const post = async (type, value, id = 0) => {
+    message = JSON.stringify({type, value, id});
+    vm.runInContext('pump()', context);
+    for (let i = 0; i < 20; i++) await new Promise(r => setImmediate(r));
+  };
+  const pass = async ms => {
+    for (const end = clock + ms;;) {
+      const [id, at] = [...timers].sort((a, b) => a[1] - b[1])[0] ?? [];
+      if (!id || at > end) { clock = end; return; }
+      clock = Math.max(clock, at); timers.delete(id); await post('alarm', undefined, id);
+    }
+  };
+  await post('start', {model:'gemini-3.8-live', voice:'Kore', task:'', byName:true});
+  await post('open');
+  await post('event', {setupComplete:{}});
+  await post('wake');
+  await pass(10_000);
+  assert.deepEqual([ends, awake], [[], [true]]);
+  await pass(10_000);
+  assert.deepEqual([awake.at(-1), logged], [false, ['rest ok']]);
+  await post('event', {serverContent:{inputTranscription:{text:'내일 몇 시에 와?'}}});
+  await post('event', {toolCall:{functionCalls:[{id:'n1', name:'go_home'}]}});
+  await pass(3000);
+  assert.deepEqual([directs, dispatched, chirps], [[], [], 0]);
+  assert.match(sent.at(-1).toolResponse.functionResponses[0].response.error, /called you by name/);
+  await post('event', {serverContent:{inputTranscription:{text:'제비야'}}});
+  assert.deepEqual([chirps, awake.at(-1), logged.at(-1)], [1, true, 'called name']);
   assert.deepEqual(ends, []);
 });

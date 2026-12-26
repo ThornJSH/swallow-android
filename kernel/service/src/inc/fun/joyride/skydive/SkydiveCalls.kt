@@ -53,7 +53,7 @@ internal class SkydiveCalls(
                 engine.function("showBusy") { args -> if (!closed) showBusy(args[0] as Boolean); Unit }
                 engine.function("showAwake") { args -> main.post { if (!closed) showAwake(args[0] as Boolean) }; Unit }
                 engine.function("chirp") { if (!closed) chirp(); Unit }
-                engine.function("speaking") { !closed && speaking() }
+                engine.function("isSpeaking") { !closed && speaking() }
                 engine.function("voiced") { !closed && voiced() }
                 engine.function("modelSwitched") { args ->
                     main.post { if (!closed) modelSwitched(args[0] as String, args[1] as Boolean) }
