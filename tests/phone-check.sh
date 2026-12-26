@@ -143,7 +143,9 @@ session() {
     adb shell appops set $P PROJECT_MEDIA allow
     # LATE makes the first start fail, so that the next one shows that nothing of it was left over.
     : > $LOG; (sleep ${LATE:-0}; SCENE=$2 exec node tests/fake-gemini.mjs $LOG) & FAKE=$!
-    echo "<map><string name=\"key\">test-only</string>$3</map>" | adb shell "run-as $P sh -c 'mkdir -p shared_prefs; cat > shared_prefs/account.xml'"
+    # Only the part about the name waits for it. Everywhere else the pretend user is heard at any time.
+    name='<boolean name="by_name" value="false"/>'; [ $2 = call ] && name=
+    echo "<map><string name=\"key\">test-only</string>$name$3</map>" | adb shell "run-as $P sh -c 'mkdir -p shared_prefs; cat > shared_prefs/account.xml'"
     echo '<map><boolean name="welcomed" value="true"/><boolean name="finished" value="true"/></map>' | adb shell "run-as $P sh -c 'cat > shared_prefs/setup.xml'"
     adb shell cmd locale set-app-locales $P --locales ko-KR
     adb shell am start -W -n $A > /dev/null
@@ -335,6 +337,23 @@ PY
     adb shell am start -W -n $A > /dev/null; sleep 3; tap "더 보기"; pic menu-13-app-menu 2; tap "사용량"; pic usage 2; tap "남은 한도 보러 가기"; pic usage-link 4; adb shell dumpsys activity activities | grep -m1 -oE "dat=https://[^ ]*"
     adb shell am start -W -n $A > /dev/null; sleep 2; tap "더 보기"; sleep 2; tap "사용량"; sleep 2; tap "기록 지우기"; sleep 1; same "usage after clearing" "$(adb shell run-as $P cat no_backup/usage.txt 2>/dev/null | wc -l | tr -d ' ')" 0
     tap "더 보기"; sleep 2; tap "사용량"; pic usage-empty 2
+fi
+if [ -d fake-new ] && [ "$1" = call ]; then
+    # Keys that adb types don't pass the place where an app may see them first, so the button itself is pressed.
+    side=$(adb shell getevent -pl | tr -d '\r' | awk '/^add device/{d=$NF} /KEY_VOLUMEDOWN/{print d; exit}'); echo "the volume button is on $side"; [ -n "$side" ] || bad "no volume button to press"
+    lower() { adb shell "sendevent $side 1 114 1; sendevent $side 0 0 0; sleep 0.1; sendevent $side 1 114 0; sendevent $side 0 0 0"; }
+    loud() { for s in 0 2 3; do adb shell cmd media_session volume --stream $s --get | grep -oE "volume is [0-9]+"; done | tr '\n' ' '; }
+    asleep() { adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2-3 | grep -E "^(called|rest) " | tail -1; }
+    session new call '<string name="quiet">OFF</string>'; waitlog " ready" 60; pic call-0-start 0; mark go
+    waitlog " began-awake" 30; waitlog " rested" 60; same "after 25 quiet seconds" "$(asleep)" "rest ok"; pic call-1-rests 0
+    waitlog " not-called" 30; pic call-2-not-called 1; same "after talk of other people" "$(asleep)" "rest ok"; sleep 3; mark go
+    waitlog " called" 30; same "after the name" "$(asleep)" "called name"; pic call-3-called 0
+    waitlog " rested-again" 60; same "after another 25 quiet seconds" "$(asleep)" "rest ok"
+    bird; same "menu after the press that called" "$(place "Swallow menu")" ""; same "after the press" "$(asleep)" "called press"; pic call-4-pressed 0; mark go; waitlog " pressed" 30
+    bird; [ -n "$(place "Swallow menu")" ] || bad "the next press did not open the menu"; adb shell input tap 540 2100; sleep 2
+    echo "== the volume button"; mark go; waitlog "call do_steps" 20; sleep 3; before=$(loud); lower; waitlog " stopped" 10; same "sound after the button stopped a task" "$(loud)" "$before"; pic call-5-stopped 0
+    mark go; waitlog scene-over 30; sleep 3; lower; sleep 1; lower; sleep 2; after=$(loud); echo "$before, then $after"; [ "$after" != "$before" ] || bad "the volume button did nothing while nothing was going on"; kill $FAKE
+    adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_ | tee /tmp/call-actions.txt; grep -q "^stop_key ok" /tmp/call-actions.txt || bad "the log does not tell that the button stopped it"
 fi
 if [ -d fake-new ] && [ "$1" = teach ]; then
     adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

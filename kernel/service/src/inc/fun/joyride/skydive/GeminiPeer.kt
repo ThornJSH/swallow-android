@@ -42,7 +42,12 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         captureFrame = { delay -> screen?.request(delay) },
         speechGate = { gate.apply(it) }, showCue = owner::cue, modelSwitched = owner::switched,
         runDirect = { name, params, done -> owner.direct(name, params, done = done) }, limitReached = owner::limited,
-        showBusy = { if (it) slow.busy(SystemClock.uptimeMillis()) else slow.over() }, logAction = owner::log)
+        showBusy = { if (it) slow.busy(SystemClock.uptimeMillis()) else slow.over() }, logAction = owner::log,
+        showAwake = owner::attend, chirp = { speaker?.play(GeminiMessage.Sound(Chirp.pcm, Chirp.RATE, signal = true)) },
+        speaking = { speaker?.speaking == true }, voiced = { SystemClock.uptimeMillis() - voicedAt < VOICED_MS })
+    /** Whether it only listens after its name. Without a voice there is nobody who could call. */
+    private val byName = voice && settings.byName
+    @Volatile private var voicedAt = -VOICED_MS
     /** As chosen when the session began. The end message names the same time. */
     val quietChoice = settings.quiet
     private val quiet = QuietEnd(quietChoice.ms, SystemClock.uptimeMillis())
@@ -100,6 +105,11 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         active()
         calls.post("lesson", deed)
     }
+    /** The user called by hand. */
+    fun wake() {
+        active()
+        calls.post("wake")
+    }
     /** The user stopped the task by hand. */
     fun quit() {
         silence()
@@ -122,7 +132,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
     }
 
     private fun sound(pcm: ByteArray) {
-        if (level.heard(pcm)) quiet.voice(SystemClock.uptimeMillis())
+        if (level.heard(pcm)) SystemClock.uptimeMillis().let { voicedAt = it; quiet.voice(it) }
         if (ready && !closed && !paused && !owner.shut && socket?.sendMedia(GeminiMessage.audio(pcm)) == true) usage.sent(pcm.size)
     }
 
@@ -151,7 +161,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
                     })
                 socket = connection
                 calls.post("start", JSONObject().put("model", settings.model).put("task", task)
-                    .put("teach", owner.teaching)
+                    .put("teach", owner.teaching).put("byName", byName)
                     .put("spares", JSONArray(settings.spares))
                     .put("replies", replies.name.lowercase()))
                 if (closed) connection.close() else connection.connect()
@@ -264,5 +274,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
     private companion object {
         const val MAX_MESSAGE = 8 * 1024 * 1024
         const val LEARNER_MS = 180_000L
+        /** From the end of a voice until its words can be here. */
+        const val VOICED_MS = 2500L
     }
 }

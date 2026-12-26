@@ -91,6 +91,8 @@ internal class SkydiveMenu(private val ax: SkydiveWindows, private val carry: (F
     private var hidden: RectF? = null
     /** The user touched something else. Android tells only that, not where. */
     var elsewhere: () -> Unit = {}
+    /** Asked before the menu opens. True when the press only called the swallow. */
+    var called: () -> Boolean = { false }
     private var closed = false
     private var closedAt = 0L
     private var panel: View? = null
@@ -152,7 +154,7 @@ internal class SkydiveMenu(private val ax: SkydiveWindows, private val carry: (F
         override fun performClick(): Boolean {
             super.performClick()
             // The same press already closed the menu as a touch outside it.
-            if (open || SystemClock.uptimeMillis() - closedAt < REOPEN_MS) dismiss() else show()
+            if (open || SystemClock.uptimeMillis() - closedAt < REOPEN_MS) dismiss() else if (!called()) show()
             return true
         }
     }

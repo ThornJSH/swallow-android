@@ -5,7 +5,8 @@ import java.util.Base64
 
 /** Split one server message into audio for the speaker and small JSON for the protocol engine. */
 internal class GeminiMessage(text: String) {
-    class Sound(val pcm: ByteArray, val rate: Int)
+    /** `signal`: made by this app and not by the model. */
+    class Sound(val pcm: ByteArray, val rate: Int, val signal: Boolean = false)
     val sounds = mutableListOf<Sound>()
     /** The rest of the message, or null when nothing in it needs the protocol engine. */
     var event: JSONObject?

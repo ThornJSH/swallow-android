@@ -595,6 +595,13 @@ class MainActivity : ComponentActivity() {
             chooseReplies()
             true
         }
+        options.menu.add(R.string.by_name).setCheckable(true).setChecked(gemini.byName)
+            .setOnMenuItemClickListener {
+                gemini.byName = !gemini.byName
+                val note = if (gemini.byName) R.string.by_name_on else R.string.by_name_off
+                Toast.makeText(this, note, Toast.LENGTH_LONG).show()
+                true
+            }
         options.menu.add(R.string.pause_while_speaking).setCheckable(true).setChecked(gemini.pauseWhileSpeaking)
             .setOnMenuItemClickListener {
                 gemini.pauseWhileSpeaking = !gemini.pauseWhileSpeaking

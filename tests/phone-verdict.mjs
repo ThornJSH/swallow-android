@@ -93,6 +93,19 @@ const parts = {
     if (!(f.sound > e.sound)) wrong('menu: the microphone did not come back');
     for (const kind of ['drew','client-close']) if (!log.some(l => l.kind === kind)) wrong(`menu: never saw ${kind}`);
   },
+  call(read, wrong) {
+    const log = lines(read('fake-new-call.txt')), answers = log.filter(l => l.kind === 'answer' && l.name !== 'task_done');
+    const want = [['go_home','ok'], ['go_home',/Nobody called you by name/], ['go_home','ok'], ['go_home','ok'], ['do_steps',/Stopped by the user with a button/]];
+    want.forEach(([name, result], i) => {
+      const got = answers[i];
+      if (got?.name !== name || !fits(result, got.result)) wrong(`call: call ${i + 1}, ${name}, answered ${short(got?.result)} instead of ${result}`);
+    });
+    if (answers.length > want.length) wrong('call: more was answered than asked');
+    // Sound goes on while it rests, or nobody could call.
+    const marks = log.filter(l => l.kind === 'mark');
+    if (!(marks[1]?.sound > marks[0]?.sound)) wrong('call: no sound left the phone while it waited for its name');
+    if (!log.some(l => l.kind === 'scene-over')) wrong('call: the scenes did not come to their end');
+  },
   teach(read, wrong) {
     const log = lines(read('fake-new-teach.txt')), teaching = /Learning mode is on/;
     const until = kind => log.slice(0, log.findIndex(l => l.kind === kind) + 1);

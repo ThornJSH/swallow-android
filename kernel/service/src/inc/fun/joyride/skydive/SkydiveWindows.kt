@@ -1,11 +1,13 @@
 package inc.`fun`.joyride.skydive
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.InputMethod
 import android.app.KeyguardManager
 import android.content.Intent
 import android.os.PowerManager
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.*
@@ -38,6 +40,16 @@ class SkydiveWindows : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START) active.touched()
         if (active.heard(event)) return
         active.observe()
+    }
+
+    /** Buttons of the phone come here before anything else gets them, and only while a session asked for it. */
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        val active = SkydiveForeground.active ?: return false
+        return event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && active.lowerPressed(event)
+    }
+    internal fun hearKeys(on: Boolean) = runCatching {
+        val keys = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        serviceInfo = serviceInfo.apply { flags = if (on) flags or keys else flags and keys.inv() }
     }
 
     // The non-interactive pill outlives the foreground session.

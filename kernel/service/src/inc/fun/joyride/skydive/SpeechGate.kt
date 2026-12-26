@@ -5,23 +5,26 @@ package inc.`fun`.joyride.skydive
 internal class SpeechGate<T>(private val muted: Boolean, private val play: (T) -> Unit) {
     private val held = ArrayDeque<T>()
     private var holding = false
+    /** Nobody has called. What was said meanwhile waits, because the name can arrive a moment after the answer. */
+    private var asleep = false
     val waiting @Synchronized get() = holding
 
     @Synchronized fun accept(sounds: List<T>) {
         if (muted) return
-        if (holding) held.addAll(sounds) else sounds.forEach(play)
+        if (holding || asleep) held.addAll(sounds) else sounds.forEach(play)
     }
 
     @Synchronized fun apply(state: String) {
         when (state) {
             "hold" -> holding = true
-            "drop" -> held.clear()
-            "play" -> {
-                holding = false
-                held.forEach(play)
-                held.clear()
-            }
+            "drop", "forget" -> held.clear()
+            "play" -> holding = false
+            "sleep" -> asleep = true
+            "wake" -> asleep = false
         }
+        if (holding || asleep) return
+        held.forEach(play)
+        held.clear()
     }
 
     /** The user spoke over the reply. */

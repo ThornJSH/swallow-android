@@ -63,8 +63,12 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     val drawn get() = ink.drawn
     /** The model works on something, as far as the bird shows. */
     val thinking get() = pointer.mood == SkydivePointer.Mood.THINKING || pointer.mood == SkydivePointer.Mood.ASKING
+    /** The model is at work, and not only waiting for an answer. */
+    val thinks get() = pointer.mood == SkydivePointer.Mood.THINKING
     fun rest(value: Boolean) { pointer.resting = value }
     fun erase() = ink.clear()
+    /** It listens to whoever speaks, and the bird shows it. */
+    fun attend(value: Boolean) { pointer.attentive = value }
     var teaching
         get() = pointer.teaching
         set(value) { pointer.teaching = value }

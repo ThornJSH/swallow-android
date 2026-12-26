@@ -91,6 +91,8 @@ class SkydiveForeground : android.app.Service() {
                 offer = ::menu, changed = ::hold, choose = ::chosen)
             controls!!.teaching = teaching
             controls!!.menu.elsewhere = { lesson?.touched() }
+            controls!!.menu.called = ::pressed
+            ax.hearKeys(true)
             gesture = SkydiveGesture(ax, screen, controls!!, timing.getJSONObject("input").getLong("skydiveHoldMs"))
             confirm = SkydiveConfirm(ax) { controls?.menu?.passed(it) }
             MainActivity.update(getString(R.string.connecting))
@@ -153,9 +155,38 @@ class SkydiveForeground : android.app.Service() {
         log("private_shown", "ok")
         guard.allowed = found.app
         shielded(null)
+        peer?.wake()
     }
 
+    private val lower = VolumeStop({ !paused && !shut && !asleep && (peer?.acting == true || controls?.thinks == true) }, ::halt)
+    /** The button that makes the sound lower. True when it stopped the swallow and the sound stays as it is. */
+    internal fun lowerPressed(event: android.view.KeyEvent) =
+        lower.key(event.action == android.view.KeyEvent.ACTION_DOWN, event.repeatCount == 0).also {
+            if (it && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) log("stop_key", "ok")
+        }
+
     private var joined = false
+    /** Nobody has called for a while. The sound still goes to the service, but only the name counts. */
+    private var asleep = false
+    private var explained = false
+    fun attend(value: Boolean) {
+        if (active !== this) return
+        asleep = !value
+        controls?.attend(value)
+        // Once is enough. Later the bird itself shows it.
+        if (!value && !explained) {
+            explained = true
+            controls?.announce(getString(R.string.call_hint))
+        }
+    }
+    /** The bird was pressed. While it waits for its name that calls it, and the next press opens the menu. */
+    private fun pressed(): Boolean {
+        if (active !== this || !joined || !asleep || paused || shut || muted != false) return false
+        attend(true)
+        peer?.wake()
+        controls?.announce(getString(R.string.call_heard))
+        return true
+    }
     /** The user paused. No picture and no sound leaves the phone, and nothing is pressed or typed. */
     @Volatile internal var paused = false
         private set
@@ -176,13 +207,7 @@ class SkydiveForeground : android.app.Service() {
         when (choice) {
             MenuChoice.STOP -> {
                 log("stop_button", "ok")
-                // First, so that the model hears of the button and not of a refusal.
-                peer?.quit()
-                lesson?.clear()
-                steps?.stop()
-                confirm?.close()
-                interruptInput()
-                controls?.announce(getString(R.string.stopped_now))
+                halt()
             }
             MenuChoice.PAUSE -> setPaused(true)
             MenuChoice.RESUME -> setPaused(false)
@@ -196,6 +221,17 @@ class SkydiveForeground : android.app.Service() {
             MenuChoice.HELP -> setTeaching(false)
             MenuChoice.END -> end()
         }
+    }
+
+    /** What was asked for ends here. The session goes on and waits for the next words. */
+    private fun halt() {
+        // First, so that the model hears of the button and not of a refusal.
+        peer?.quit()
+        lesson?.clear()
+        steps?.stop()
+        confirm?.close()
+        interruptInput()
+        controls?.announce(getString(R.string.stopped_now))
     }
 
     /** Learning mode. While it is on, nothing in here may press, type, open or switch anything. See `dispatch` and `direct`. */
@@ -394,7 +430,11 @@ class SkydiveForeground : android.app.Service() {
             if (sign != slowness) {
                 slowness = sign
                 controls?.slow(if (sign == SlowAnswer.Sign.WAIT) getString(R.string.slow_wait) else null)
-                if (sign == SlowAnswer.Sign.AGAIN) controls?.announce(getString(R.string.slow_again))
+                if (sign == SlowAnswer.Sign.AGAIN) {
+                    controls?.announce(getString(R.string.slow_again))
+                    // Whoever is asked to say it again need not call again.
+                    if (!asleep) peer?.wake()
+                }
                 if (sign != SlowAnswer.Sign.NONE) log("slow_answer", if (sign == SlowAnswer.Sign.WAIT) "wait" else "again")
             }
             main.postDelayed(this, SLOW_POLL_MS)
@@ -416,7 +456,10 @@ class SkydiveForeground : android.app.Service() {
     }
 
     internal fun setMicrophoneMuted(value: Boolean) {
-        if (active === this) microphone?.mute(value)
+        if (active !== this) return
+        microphone?.mute(value)
+        // Whoever turns it on wants to speak.
+        if (!value) peer?.wake()
     }
 
     private fun captureSize() = GeminiScreen.captureSize(screen.width(), screen.height())
@@ -584,6 +627,7 @@ class SkydiveForeground : android.app.Service() {
         log("session_end", cause, SystemClock.elapsedRealtime() - start)
         current.value = null
         ax.clearBinding()
+        ax.hearKeys(false)
         generation = -1
         main.removeCallbacksAndMessages(null)
         gesture?.cancel()

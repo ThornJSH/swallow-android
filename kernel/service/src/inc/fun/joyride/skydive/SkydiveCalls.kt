@@ -20,6 +20,7 @@ internal class SkydiveCalls(
     private val modelSwitched: (String, Boolean) -> Unit = { _, _ -> },
     private val runDirect: (String, JSONObject, (JSONObject) -> Unit) -> Unit = { _, _, done -> done(JSONObject().put("code", "failed")) },
     private val limitReached: (String) -> Unit = {}, private val showBusy: (Boolean) -> Unit = {},
+    private val showAwake: (Boolean) -> Unit = {}, private val chirp: () -> Unit = {}, private val speaking: () -> Boolean = { false }, private val voiced: () -> Boolean = { false },
     private val logAction: (String, String, Long) -> Unit = { _, _, _ -> },
 ) : AutoCloseable {
     enum class Outcome { FINISHED, FAILED, GEMINI_KEY, GEMINI_LIMIT, GEMINI_MODEL, GEMINI_BILLING, GEMINI_SPENT, GEMINI_LOOP }
@@ -50,6 +51,10 @@ internal class SkydiveCalls(
                 engine.function("speechGate") { if (!closed) speechGate(it[0] as String); Unit }
                 engine.function("showCue") { args -> main.post { if (!closed) showCue(args[0] as String) }; Unit }
                 engine.function("showBusy") { args -> if (!closed) showBusy(args[0] as Boolean); Unit }
+                engine.function("showAwake") { args -> main.post { if (!closed) showAwake(args[0] as Boolean) }; Unit }
+                engine.function("chirp") { if (!closed) chirp(); Unit }
+                engine.function("speaking") { !closed && speaking() }
+                engine.function("voiced") { !closed && voiced() }
                 engine.function("modelSwitched") { args ->
                     main.post { if (!closed) modelSwitched(args[0] as String, args[1] as Boolean) }
                     Unit
@@ -87,7 +92,7 @@ internal class SkydiveCalls(
                 }
                 fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
                 // Node imports are supplied by the embedded host in host.mjs.
-                val code = listOf("commands", "android", "direct", "teach", "prompt", "steps", "gemini", "host").joinToString("\n") { name ->
+                val code = listOf("commands", "android", "direct", "teach", "wake", "prompt", "steps", "gemini", "host").joinToString("\n") { name ->
                     asset("skydive/$name.mjs").lineSequence().filterNot { it.startsWith("import ") }
                         .joinToString("\n") { it.removePrefix("export ") }
                 }

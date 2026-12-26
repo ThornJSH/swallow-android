@@ -86,6 +86,11 @@ class GeminiKey(context: Context) {
             .putStringSet("shield_off", if (!value && usual) off + app else off).apply()
     }
 
+    /** Listen only after somebody called "제비야" or pressed the swallow. Read once, at the start of a session. */
+    var byName: Boolean
+        get() = store.getBoolean("by_name", true)
+        set(value) = store.edit().putBoolean("by_name", value).apply()
+
     /** Pause the microphone while the voice plays, for phones where it hears itself. */
     var pauseWhileSpeaking: Boolean
         get() = store.getBoolean("pause_while_speaking", false)

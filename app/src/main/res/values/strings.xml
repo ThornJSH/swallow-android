@@ -36,7 +36,7 @@
     <string name="controls_wait">제비 조작에 연결하는 중…</string>
     <string name="controls_timeout">제비 조작이 연결되지 않았어요. 시작을 다시 눌러 주세요.</string>
     <string name="controls_hint">%1$s을 누르세요.\n막히면 제비로 돌아오세요.</string>
-    <string name="access">사용하는 동안 제비는 지금 열린 화면의 글과 버튼을 읽고, 대신 누르고, 밀고, 글자를 넣습니다. 화면 공유는 따로 시작됩니다. 제비로 돌아와 멈춤을 누르면 조작이 끝납니다.</string>
+    <string name="access">사용하는 동안 제비는 지금 열린 화면의 글과 버튼을 읽고, 대신 누르고, 밀고, 글자를 넣습니다. 화면 공유는 따로 시작됩니다. 제비가 움직이는 동안 음량 낮추기 버튼을 누르면 하던 동작이 멈춥니다. 제비로 돌아와 멈춤을 누르면 조작이 끝납니다.</string>
     <string name="access_steps_title">접근성을 켜는 순서</string>
     <string name="access_steps">제비가 화면을 읽고 대신 누르려면 접근성 권한이 필요해요. 스토어 밖에서 설치한 앱은 휴대폰이 이 권한을 먼저 막아 둡니다.\n\n1. <b>접근성 열기</b>를 누르고 ^1을 누르세요.\n\n2. <b>제한된 설정</b> 창이 뜨면 확인을 누르고 제비로 돌아오세요. 창이 안 뜨면 바로 켜면 됩니다.\n\n3. <b>앱 정보</b>를 열어 오른쪽 위 ⋮ → <b>제한된 설정 허용</b>을 누르세요. 이 메뉴는 2번처럼 한 번 막힌 뒤에 나옵니다.\n\n4. 다시 접근성을 열고 ^1을 켜세요.\n\n끄려면 같은 접근성 화면에서 ^1을 끄거나 앱을 지우면 됩니다.</string>
     <string name="access_steps_galaxy">제비가 화면을 읽고 대신 누르려면 접근성 권한이 필요해요. 스토어 밖에서 설치한 앱은 휴대폰이 이 권한을 먼저 막아 둡니다.\n\n1. <b>접근성 열기</b> → 설치된 앱 → ^1을 누르세요.\n\n2. <b>제한된 설정</b> 창이 뜨면 확인을 누르고 제비로 돌아오세요. 창이 안 뜨면 바로 켜면 됩니다.\n\n3. <b>앱 정보</b>를 열어 오른쪽 위 ⋮ → <b>제한된 설정 허용</b>을 누르세요. 이 메뉴는 2번처럼 한 번 막힌 뒤에 나옵니다.\n\n4. 다시 접근성 → 설치된 앱 → ^1을 켜세요.\n\n끄려면 같은 화면에서 ^1을 끄거나 앱을 지우면 됩니다.</string>
@@ -77,11 +77,16 @@
     <string name="replies_always">항상 말하기</string>
     <string name="replies_text">글자로만</string>
     <string name="replies_next">다음에 시작할 때부터 적용돼요.</string>
+    <string name="by_name">“제비야” 하고 부르면 듣기</string>
+    <string name="by_name_on">다음에 시작할 때부터 “제비야” 하고 불러야 들어요.</string>
+    <string name="by_name_off">다음에 시작할 때부터 부르지 않아도 모두 들어요.</string>
+    <string name="call_hint">다시 부를 때는 “제비야” 하고 부르거나 저를 눌러 주세요.</string>
+    <string name="call_heard">네, 듣고 있어요. 말씀하세요.</string>
     <string name="pause_while_speaking">AI가 말할 때 마이크 끄기</string>
     <string name="need_browser">웹 브라우저가 필요해요.</string>
     <string name="need_microphone">음성으로 쓰려면 마이크 권한을 허용해 주세요.</string>
     <string name="privacy_title">개인정보와 안전</string>
-    <string name="privacy_text">• 시작부터 멈춤까지 화면 사진(1초에 한 장 정도)과 마이크 소리가 Google Gemini API로 전송됩니다. 이 앱은 사진과 소리를 저장하지 않습니다.\n\n• 무료 등급 키로 보낸 내용은 Google의 제품 개선에 쓰이고 사람이 검토할 수 있습니다. Google은 무료 서비스에 민감하거나 비밀이거나 개인적인 정보를 보내지 말라고 안내합니다. 결제가 연결된 유료 프로젝트의 키는 제품 개선에 쓰지 않는다고 안내합니다.\n\n• 회원 명단, 상담 기록, 문자, 은행 화면에서는 켜지 마세요. 알림에 뜬 이름과 내용도 함께 전송됩니다.\n\n• 보내기, 결제, 삭제처럼 보이는 버튼은 누르기 전에 화면에서 한 번 더 묻습니다. 글자가 없는 그림 버튼은 알아보지 못할 수 있으니 화면을 지켜봐 주세요.\n\n• 은행·카드·증권 앱, 계좌·카드·주민등록번호가 보이는 화면, 비밀번호를 넣는 동안에는 화면과 소리 전송, 조작이 멈춥니다. 그림 속 번호처럼 알아보지 못하는 것도 있습니다. 더 보기 → 민감정보에서 막을 앱과 방법을 고를 수 있습니다. 권한 허용 창에서는 화면 전송과 조작이 멈춥니다.\n\n• 화면을 직접 만지면 하던 동작을 멈추게 되어 있지만, 확실히 끝내려면 알림을 누르거나 앱에서 멈춤을 누르세요.</string>
+    <string name="privacy_text">• 시작부터 멈춤까지 화면 사진(1초에 한 장 정도)과 마이크 소리가 Google Gemini API로 전송됩니다. “제비야” 하고 부르기 전에 들린 말도 함께 갑니다. 이 앱은 사진과 소리를 저장하지 않습니다.\n\n• 무료 등급 키로 보낸 내용은 Google의 제품 개선에 쓰이고 사람이 검토할 수 있습니다. Google은 무료 서비스에 민감하거나 비밀이거나 개인적인 정보를 보내지 말라고 안내합니다. 결제가 연결된 유료 프로젝트의 키는 제품 개선에 쓰지 않는다고 안내합니다.\n\n• 회원 명단, 상담 기록, 문자, 은행 화면에서는 켜지 마세요. 알림에 뜬 이름과 내용도 함께 전송됩니다.\n\n• 보내기, 결제, 삭제처럼 보이는 버튼은 누르기 전에 화면에서 한 번 더 묻습니다. 글자가 없는 그림 버튼은 알아보지 못할 수 있으니 화면을 지켜봐 주세요.\n\n• 은행·카드·증권 앱, 계좌·카드·주민등록번호가 보이는 화면, 비밀번호를 넣는 동안에는 화면과 소리 전송, 조작이 멈춥니다. 그림 속 번호처럼 알아보지 못하는 것도 있습니다. 더 보기 → 민감정보에서 막을 앱과 방법을 고를 수 있습니다. 권한 허용 창에서는 화면 전송과 조작이 멈춥니다.\n\n• 화면을 직접 만지면 하던 동작을 멈추게 되어 있지만, 확실히 끝내려면 알림을 누르거나 앱에서 멈춤을 누르세요.</string>
 
     <!-- 위젯과 빠른 설정 -->
     <string name="widget_name">제비 시작</string>
@@ -279,6 +284,13 @@
     <string name="log_session_pause">일시정지</string>
     <string name="log_session_resume">다시 시작</string>
     <string name="log_stop_button">메뉴에서 하던 동작 멈추기</string>
+    <string name="log_stop_key">음량 버튼으로 멈추기</string>
+    <string name="log_called">제비 부르기</string>
+    <string name="log_rest">부르기를 기다림</string>
+    <string name="log_result_name">이름을 들음</string>
+    <string name="log_result_press">제비를 눌러 부름</string>
+    <string name="log_result_near">비슷하게 들렸지만 이름이 아니라고 봄</string>
+    <string name="log_result_uncalled">부르기 전이라 하지 않음</string>
     <string name="log_result_paused">일시정지로 끊김</string>
     <string name="sensitive_title">민감정보</string>
     <string name="privacy_rule">다루는 방법: %1$s</string>

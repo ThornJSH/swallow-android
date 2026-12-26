@@ -38,10 +38,34 @@ class SpeechGateTest {
         assertEquals(listOf(3), played)
     }
 
+    @Test fun whatIsSaidBeforeTheNameWaitsAndIsForgottenUnlessTheNameComes() {
+        val gate = SpeechGate<Int>(false) { played.add(it) }
+        gate.apply("sleep")
+        gate.accept(listOf(1, 2))
+        gate.apply("forget")
+        gate.accept(listOf(3))
+        // The engine may let go of a sentence, but nobody has called.
+        gate.apply("hold")
+        gate.apply("play")
+        assertEquals(emptyList<Int>(), played)
+        gate.apply("wake")
+        gate.accept(listOf(4))
+        assertEquals(listOf(3, 4), played)
+        gate.apply("sleep")
+        gate.accept(listOf(5))
+        gate.clear()
+        gate.apply("hold")
+        gate.apply("wake")
+        gate.accept(listOf(6))
+        assertEquals(listOf(3, 4), played)
+        gate.apply("play")
+        assertEquals(listOf(3, 4, 6), played)
+    }
+
     @Test fun textOnlyPlaysNothingWhateverArrives() {
         val gate = SpeechGate<Int>(true) { played.add(it) }
         gate.accept(listOf(1))
-        for (state in listOf("hold", "play", "drop", "play")) { gate.apply(state); gate.accept(listOf(2)) }
+        for (state in listOf("hold", "play", "drop", "play", "sleep", "wake")) { gate.apply(state); gate.accept(listOf(2)) }
         assertEquals(emptyList<Int>(), played)
     }
 }

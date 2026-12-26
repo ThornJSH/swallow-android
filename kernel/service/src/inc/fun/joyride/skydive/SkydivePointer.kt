@@ -54,6 +54,14 @@ internal class SkydivePointer(context: Context) : FrameLayout(context) {
             field = value
             draw()
         }
+    /** It listens now, and nobody has to call it. Then the bird at rest looks like one that listens. */
+    var attentive = false
+        set(value) {
+            if (field == value) return
+            field = value
+            draw()
+            if (value) dip(1)
+        }
     /** Learning mode. The bird wears a cap. */
     var teaching = false
         set(value) {
@@ -79,6 +87,7 @@ internal class SkydivePointer(context: Context) : FrameLayout(context) {
             pressing -> R.drawable.swallow_pressing
             // Near the right edge the bird is mirrored. Its question mark still has to read.
             mood == Mood.ASKING && cursor.scaleX < 0 -> R.drawable.swallow_asking_flipped
+            mood == Mood.IDLE && attentive -> Mood.LISTENING.picture
             else -> mood.picture
         }
         if (shown != picture) cursor.setImageResource(picture)
@@ -111,10 +120,13 @@ internal class SkydivePointer(context: Context) : FrameLayout(context) {
         val same = next == mood
         feel(next)
         if (same || next != Mood.LISTENING && next != Mood.DONE) return
+        dip(if (next == Mood.DONE) 2 else 1)
+    }
+    private fun dip(times: Int) {
         if (cursor.alpha == 0f || !isAttachedToWindow || !ValueAnimator.areAnimatorsEnabled()) return
         nodding.cancel()
-        nods = if (next == Mood.DONE) 2 else 1
-        nodding.duration = if (next == Mood.DONE) 760L else 460L
+        nods = times
+        nodding.duration = if (times == 2) 760L else 460L
         nodding.start()
     }
 

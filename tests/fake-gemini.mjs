@@ -220,6 +220,44 @@ createServer((request, response) => {
     await ask('start_learning');
     note('scene-over');
   }
+  // Called by name. People talk near the phone, somebody calls, the bird is pressed, and the volume button stops a task.
+  async function call() {
+    const turn = () => new Promise(resolve => { go = resolve; });
+    // A model that has nothing to say ends its turn like this.
+    const over = async () => { await ask('task_done'); send({serverContent:{turnComplete:true}}); };
+    note('ready');
+    await turn();
+    said('홈으로 가 줘');
+    await ask('go_home');
+    note('began-awake');
+    await over();
+    await pause(25);
+    note('rested');
+    said('우리 이따가 홈으로 가자');
+    send({serverContent:{outputTranscription:{text:'이 글은 나오면 안 돼요.'}}});
+    await ask('go_home');
+    send({serverContent:{turnComplete:true}});
+    note('not-called');
+    await turn();
+    // The name comes first, the way a real transcript of one breath does.
+    said('제비야');
+    said(' 홈으로 가 줘');
+    await ask('go_home');
+    note('called');
+    await over();
+    await pause(25);
+    note('rested-again');
+    await turn();
+    said('뒤로 가 줘');
+    await ask('go_home');
+    note('pressed');
+    await turn();
+    said('제비야 부탁해');
+    void ask('do_steps', {steps:[{action:'wait_for', text:'없는 글자', seconds:15}, {action:'back'}]}).then(() => note('stopped'));
+    await turn();
+    await over();
+    note('scene-over');
+  }
   // Pages with made-up numbers in a color of their own. Every picture is kept, and phone-check.sh looks for that color.
   async function secrets() {
     const turn = () => new Promise(resolve => { go = resolve; });
@@ -254,13 +292,14 @@ createServer((request, response) => {
   }
   async function scene() {
     if (model === 'gemini-3.8-live') {
-      if (!['caret','direct','steps','menu','private','typing','teach'].includes(process.env.SCENE)) return end(1011, quota);
+      if (!['caret','direct','steps','menu','private','typing','teach','call'].includes(process.env.SCENE)) return end(1011, quota);
     }
     send({setupComplete:{}});
     if (process.env.SCENE === 'direct') { await pause(8); return direct(); }
     if (process.env.SCENE === 'steps') { await pause(8); return steps(); }
     if (process.env.SCENE === 'menu') { await pause(8); return menu(); }
     if (process.env.SCENE === 'teach') { await pause(8); return teach(); }
+    if (process.env.SCENE === 'call') { await pause(8); return call(); }
     if (process.env.SCENE === 'private') { await pause(8); return secrets(); }
     if (process.env.SCENE === 'typing') { await pause(8); note('ready'); return typing(); }
     if (process.env.SCENE === 'caret') return;

@@ -83,8 +83,9 @@ internal class VoiceOutput(private val sessionId: Int = AudioManager.AUDIO_SESSI
     @Volatile private var closed = false
     @Volatile private var busyUntil = 0L
     @Volatile private var flushes = 0
-    /** Include the short tail that is still in the speaker's own buffer. */
-    val speaking get() = queue.isNotEmpty() || System.nanoTime() < busyUntil
+    /** Include the short tail that is still in the speaker's own buffer. A signal is no speech: whoever called may
+     * already be speaking, so it must not close the microphone. */
+    val speaking get() = queue.any { !it.signal } || System.nanoTime() < busyUntil
 
     private class Way(val music: Boolean, val device: AudioDeviceInfo?, val tailNs: Long)
     @Volatile private var way = Way(false, null, TAIL_NS)
@@ -100,6 +101,7 @@ internal class VoiceOutput(private val sessionId: Int = AudioManager.AUDIO_SESSI
         var track: AudioTrack? = null
         var used: Way? = null
         var seen = 0
+        var usedAt = 0L
         try {
             while (!closed) {
                 val sound = queue.poll(200, TimeUnit.MILLISECONDS)
@@ -109,7 +111,7 @@ internal class VoiceOutput(private val sessionId: Int = AudioManager.AUDIO_SESSI
                 }
                 if (sound == null) {
                     // A silent track would still count as music that plays.
-                    if (System.nanoTime() - busyUntil > IDLE_NS && queue.isEmpty()) {
+                    if (System.nanoTime() - maxOf(busyUntil, usedAt) > IDLE_NS && queue.isEmpty()) {
                         if (track?.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
                         asMusic = false
                     }
@@ -130,8 +132,10 @@ internal class VoiceOutput(private val sessionId: Int = AudioManager.AUDIO_SESSI
                     val n = track.write(sound.pcm, at, minOf(SLICE, sound.pcm.size - at))
                     if (n <= 0) break
                     at += n
-                    busyUntil = System.nanoTime() + now.tailNs
+                    if (sound.signal) usedAt = System.nanoTime() else busyUntil = System.nanoTime() + now.tailNs
                 }
+                // Android begins to play only when its buffer is full, and a signal alone is shorter than that.
+                if (sound.signal && seen == flushes) track?.run { write(ByteArray(bufferSizeInFrames * 2), 0, bufferSizeInFrames * 2) }
             }
         } catch (_: InterruptedException) {
         } catch (e: RuntimeException) {

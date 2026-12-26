@@ -60,8 +60,19 @@ test('a stop that takes long and a wait without an end fail', () => {
   assert.match(verdict('steps', only('fake-new-steps.txt', slow.join('\n')))[0], /stop-late did not stop at once/);
 });
 
+test('being called by name passes only when the talk before the name did nothing', () => {
+  const run = second => ['0.0 listening', '9.0 mark go pictures=8 sound=200',
+    ...[['go_home','ok'], ['task_done','ok'], ['go_home',second], ['go_home','ok'], ['task_done','ok'], ['go_home','ok'],
+      ['do_steps','Steps 1 to 1 were done. Stopped by the user with a button on the phone.'], ['task_done','ok']]
+      .flatMap(([name, result], i) => [`${10 + i}.0 1 gemini-3.8-live answer ${JSON.stringify([['f', name, result, '']])}`,
+        ...(i === 2 ? ['50.0 mark go pictures=30 sound=900'] : [])]), '99.0 1 gemini-3.8-live scene-over '].join('\n');
+  const refused = 'Not done. Nobody called you by name, so people near the phone were talking to each other.';
+  assert.deepEqual(verdict('call', only('fake-new-call.txt', run(refused))), []);
+  assert.match(verdict('call', only('fake-new-call.txt', run('ok')))[0], /call 2, go_home, answered "ok"/);
+});
+
 test('a part that wrote nothing, or that does not exist, is no success', () => {
-  for (const part of ['steps','direct','menu','teach','private','live']) assert.ok(verdict(part, () => { throw Error('missing'); }).length > 1, part);
+  for (const part of ['steps','direct','menu','teach','private','live','call']) assert.ok(verdict(part, () => { throw Error('missing'); }).length > 1, part);
   for (const part of ['step', '', undefined, 'toString']) assert.match(verdict(part, () => '')[0], /nothing was checked/);
 });
 
