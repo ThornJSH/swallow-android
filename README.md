@@ -59,7 +59,7 @@
 | 0.8.2에서 늦게 뜨는 화면을 더 기다리게 했습니다. 꾸며 낸 느린 화면으로 확인했습니다. 가끔 너무 일찍 포기하던 빈틈을 0.8.5에서 찾아 고쳤습니다. 가상 휴대폰의 설정 앱에서 찾아 누르는 묶음은 여전히 끝까지 가지 못합니다 | 실제 휴대폰에서 끝까지 가는지 |
 | 0.8.3에서 처음 말한 사람의 목소리만 듣게 했지만, 만든 이의 휴대폰에서 본인 말까지 막아 0.8.5에서 뺐습니다 | |
 | 0.8.4에서 늦어지면 글로 알리고, 할 일이 남았으면 말없이 끝내지 않게 했습니다. 만든 이의 휴대폰에서 기다려 달라는 글이 나오는 것을 보았습니다 | 진짜 Gemini가 알맞게 묻는지 |
-| 0.9.0에서 "제비야" 하고 불러야 듣게 하고, 음량 낮추기 버튼으로 멈추게 했습니다. 컴퓨터에서 명령 처리 시험만 통과했습니다 | 앱이 만들어지는지, 진짜 Gemini가 "제비야"를 잘 받아 적는지, 여러 사람이 있는 곳에서 쓸 만한지 |
+| 0.9.0에서 "제비야" 하고 불러야 듣게 하고, 음량 낮추기 버튼으로 멈추게 했습니다. 가상 휴대폰과 가짜 Gemini로 시험했습니다 | 진짜 Gemini가 "제비야"를 잘 받아 적는지, 여러 사람이 있는 곳에서 쓸 만한지 |
 | 제비의 답은 짧은 글로도 화면에 나옵니다 | 글로 부탁하는 칸은 아직 없고, 화면을 읽어 주는 토크백과 함께 써 보지 않았습니다 |
 
 자세한 시험 결과는 [docs/시험기록.md](docs/시험기록.md)에 있습니다.
@@ -117,7 +117,7 @@ It follows a few general principles instead of scripts for each app: carry the r
 
 It is a modified version of [Joyride](https://github.com/fundotinc/joyride) that uses the Gemini Live API with your own key. The app has Korean and English screens; the documents are in Korean.
 
-Since 0.9.0 it waits for its name: say "jebiya" (제비야), hear a chirp, then ask. The name is found in what Gemini writes down, so speech before the name still goes to Google. This version has not been built or tried on a phone yet.
+Since 0.9.0 it waits for its name: say "jebiya" (제비야), hear a chirp, then ask. The name is found in what Gemini writes down, so speech before the name still goes to Google. So far this was tested only on an emulator with a stand-in for Gemini.
 
 > [!CAUTION]
 > - **No installer is distributed anywhere.** If someone sends you an APK or a link for this app, do not install it.
