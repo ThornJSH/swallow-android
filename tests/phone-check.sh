@@ -344,8 +344,8 @@ if [ -d fake-new ] && [ "$1" = call ]; then
     lower() { adb shell "sendevent $side 1 114 1; sendevent $side 0 0 0; sleep 0.1; sendevent $side 1 114 0; sendevent $side 0 0 0"; }
     loud() { for s in 0 2 3; do adb shell cmd media_session volume --stream $s --get | grep -oE "volume is [0-9]+"; done | tr '\n' ' '; }
     asleep() { adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2-3 | grep -E "^(called|rest) " | tail -1; }
-    session new call '<string name="quiet">OFF</string>'; waitlog " ready" 60; pic call-0-start 0; mark go
-    waitlog " began-awake" 30; waitlog " rested" 60; same "after 25 quiet seconds" "$(asleep)" "rest ok"; pic call-1-rests 0
+    session new call '<string name="quiet">OFF</string>'; waitlog " ready" 60; mark go
+    waitlog " began-awake" 30; pic call-0-start 0; waitlog " rested" 60; same "after 25 quiet seconds" "$(asleep)" "rest ok"; pic call-1-rests 0
     waitlog " not-called" 30; pic call-2-not-called 1; same "after talk of other people" "$(asleep)" "rest ok"; sleep 3; mark go
     waitlog "live called " 30; same "after the name" "$(asleep)" "called name"; pic call-3-called 0
     waitlog " rested-again" 60; same "after another 25 quiet seconds" "$(asleep)" "rest ok"
