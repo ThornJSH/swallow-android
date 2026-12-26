@@ -347,7 +347,7 @@ if [ -d fake-new ] && [ "$1" = call ]; then
     session new call '<string name="quiet">OFF</string>'; waitlog " ready" 60; pic call-0-start 0; mark go
     waitlog " began-awake" 30; waitlog " rested" 60; same "after 25 quiet seconds" "$(asleep)" "rest ok"; pic call-1-rests 0
     waitlog " not-called" 30; pic call-2-not-called 1; same "after talk of other people" "$(asleep)" "rest ok"; sleep 3; mark go
-    waitlog " called" 30; same "after the name" "$(asleep)" "called name"; pic call-3-called 0
+    waitlog "live called " 30; same "after the name" "$(asleep)" "called name"; pic call-3-called 0
     waitlog " rested-again" 60; same "after another 25 quiet seconds" "$(asleep)" "rest ok"
     bird; same "menu after the press that called" "$(place "Swallow menu")" ""; same "after the press" "$(asleep)" "called press"; pic call-4-pressed 0; mark go; waitlog " pressed" 30
     bird; [ -n "$(place "Swallow menu")" ] || bad "the next press did not open the menu"; adb shell input tap 540 2100; sleep 2
