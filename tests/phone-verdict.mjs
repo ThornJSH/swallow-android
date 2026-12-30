@@ -91,6 +91,10 @@ const parts = {
     const [d, e, f] = ['muted','still-muted','unmuted'].map(mark);
     if (d.sound !== e.sound) wrong('menu: sound left the phone while the microphone was off');
     if (!(f.sound > e.sound)) wrong('menu: the microphone did not come back');
+    const [g, h, i, j] = ['speaking','writing','still-writing','talks-again'].map(mark);
+    if (h.sound !== i.sound) wrong('menu: sound left the phone while the user wrote');
+    if (!(h.pictures > g.pictures)) wrong('menu: no picture came with what the user wrote');
+    if (!(j.sound > i.sound)) wrong('menu: the microphone did not come back after writing');
     for (const kind of ['drew','client-close']) if (!log.some(l => l.kind === kind)) wrong(`menu: never saw ${kind}`);
   },
   call(read, wrong) {

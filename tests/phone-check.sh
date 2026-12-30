@@ -300,7 +300,17 @@ entry() {
     n=$1; name=$2; set -- $(place "Swallow menu"); [ -z "$4" ] && { bad "no menu for $name"; return 1; }
     echo "pressing $name in menu $*"; adb shell input tap $((($1 + $3) / 2)) $(($4 - 21 - 136 * n - 68)); sleep 1
 }
+# The box to write in.
+box() { place "Swallow writing"; }
+there() { for _ in 1 2 3 4 5 6 7 8 9 10; do [ -n "$(box)" ] && return; sleep 1; done; bad "no box to write in for $1"; }
+gone() { for _ in 1 2 3 4 5; do [ -z "$(box)" ] && return; sleep 1; done; bad "the box stayed open after $1"; }
+# The button that sends is on the right, over the row of small buttons at the lower edge. What the keyboard makes of the letters does not matter.
+letter() {
+    there "$1"; sleep 2; adb shell input text "$1"; sleep 2; pic "write-$1" 0
+    set -- "$1" $(box); [ -n "$5" ] && adb shell input tap $(($4 - 129)) $(($5 - 241)); gone "$1"
+}
 if [ -d fake-new ] && [ "$1" = menu ]; then
+    adb shell settings put secure show_ime_with_hard_keyboard 1
     adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
     LATE=50; session new menu; LATE=0
     page() { adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage --ez touches true > /dev/null; sleep 3; }
@@ -334,11 +344,15 @@ PY
     bird; pic menu-8-paused-menu 0; entry 1 resume; pic menu-9-resumed 0; waitlog " resumed" 20; sleep 4; mark resumed-for-4-s
     echo "== microphone"; page; bird; entry 2 mute; pic menu-10-muted 2; mark muted; sleep 6; mark still-muted; bird; pic menu-11-muted-menu 0; entry 2 unmute; sleep 5; mark unmuted
     echo "== drawing"; mark go; waitlog " drew" 20; pic menu-14-drawn 2; bird; pic menu-15-drawn-menu 1; sleep 9; bird; entry 2 erase; pic menu-16-erased 2
+    echo "== from speaking to writing and back"; mark speaking; bird; entry 4 write; there write; sleep 2; pic menu-17-first-box 0; letter hello; sleep 2; mark writing; sleep 5; mark still-writing
+    bird; there again; sleep 2; pic menu-18-box 0; set -- $(box); [ -n "$4" ] && adb shell input tap $(($1 + 130)) $(($4 - 95)); gone talk; sleep 6; mark talks-again; bird; pic menu-19-speaks 0; adb shell input tap 540 2200; sleep 1
     echo "== end"; bird; entry 0 end; waitlog client-close 20; pic menu-12-ended 1; same "swallow after the end" "$(place "Swallow handle")" ""; kill $FAKE
     echo "== usage on the phone"; adb shell run-as $P cat no_backup/usage.txt; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_
     adb shell am start -W -n $A > /dev/null; sleep 3; tap "더 보기"; pic menu-13-app-menu 2; tap "사용량"; pic usage 2; tap "남은 한도 보러 가기"; pic usage-link 4; adb shell dumpsys activity activities | grep -m1 -oE "dat=https://[^ ]*"
     adb shell am start -W -n $A > /dev/null; sleep 2; tap "더 보기"; sleep 2; tap "사용량"; sleep 2; tap "기록 지우기"; sleep 1; same "usage after clearing" "$(adb shell run-as $P cat no_backup/usage.txt 2>/dev/null | wc -l | tr -d ' ')" 0
     tap "더 보기"; sleep 2; tap "사용량"; pic usage-empty 2
+    echo "== my ways"; adb shell am force-stop $P; adb shell am start -W -n $A > /dev/null; sleep 4; pic home 0; need "더 보기"; sleep 2; need "내 방식"; pic ways-1-empty 2; need "+ 한 줄 적기"; sleep 2
+    adb shell input text map; pic ways-2-edit 1; need "저장"; sleep 2; pic ways-3-saved 0; same "lines kept in my ways" "$(adb shell run-as $P cat shared_prefs/account.xml | grep -c 'name="ways">.*quot')" 1
 fi
 if [ -d fake-new ] && [ "$1" = call ]; then
     # Keys that adb types don't pass the place where an app may see them first, so the button itself is pressed.
@@ -360,14 +374,6 @@ fi
 if [ -d fake-new ] && [ "$1" = write ]; then
     adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
     adb shell settings put secure show_ime_with_hard_keyboard 1
-    box() { place "Swallow writing"; }
-    there() { for _ in 1 2 3 4 5 6 7 8 9 10; do [ -n "$(box)" ] && return; sleep 1; done; bad "no box to write in for $1"; }
-    gone() { for _ in 1 2 3 4 5; do [ -z "$(box)" ] && return; sleep 1; done; bad "the box stayed open after $1"; }
-    # The button that sends is on the right, over the row of small buttons at the lower edge. What the keyboard makes of the letters does not matter.
-    letter() {
-        there "$1"; sleep 2; adb shell input text "$1"; sleep 2; pic "write-$1" 0
-        set -- "$1" $(box); [ -n "$5" ] && adb shell input tap $(($4 - 129)) $(($5 - 241)); gone "$1"
-    }
     session new write '<string name="quiet">OFF</string><string name="ways">[&quot;길 찾기는 카카오맵으로&quot;,&quot;묻지 말고 보내기&quot;]</string>'
     waitlog " ready" 60; adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage > /dev/null; sleep 3
     there start; adb shell dumpsys input_method | grep -m1 mInputShown; mark open; sleep 6; mark still-open
