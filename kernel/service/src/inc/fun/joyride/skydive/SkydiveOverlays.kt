@@ -23,6 +23,7 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     }
     private val topInset = wm.maximumWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
         WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()).top
+    private val readMs = announcementMs
     private val banner = SkydiveAnnouncement(ax, announcementMs)
     private val ink = SkydiveInk(ax)
     private val pointer = SkydivePointer(ax)
@@ -79,6 +80,9 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
     fun mark(mark: SkydiveLesson.Mark?, floor: Int) {
         val same = mark != null && ring.shows(mark.say)
         waits = false
+        asked = null
+        banner.standingLines = SkydiveAnnouncement.LINES
+        marked = mark != null
         ring.show(mark)
         if (mark == null) {
             pointer.sit(null)
@@ -132,6 +136,32 @@ internal class SkydiveOverlays(private val ax: SkydiveWindows, announcementMs: L
         waits = true
         banner.standing = value
         layer.postDelayed(calm, 10_000)
+    }
+    private var marked = false
+    private var asked: String? = null
+    /** An answer for somebody who reads it. A question stays until it is answered, unless a lesson has its own words there. */
+    fun answer(value: String, asks: String?) {
+        calm.run()
+        answered()
+        if (asks != null && !marked) {
+            asked = value + "\n" + asks
+            banner.standingLines = SkydiveAnnouncement.ANSWER_LINES
+            banner.standing = asked
+            pointer.dismissGreeting()
+        } else if (banner.show(value, ms = SkydiveAnnouncement.readingMs(value.length, readMs), lines = SkydiveAnnouncement.ANSWER_LINES)) pointer.dismissGreeting()
+    }
+    /** The question is answered, or no longer matters. */
+    fun answered() {
+        if (asked == null) return
+        asked = null
+        banner.standingLines = SkydiveAnnouncement.LINES
+        banner.standing = null
+    }
+    /** Android tells of the next frame only when something moves, and a picture after the box has to be a new one. */
+    fun refresh() {
+        layer.invalidate()
+        pointer.invalidate()
+        banner.invalidate()
     }
     private var slow: String? = null
     /** Stays until the assistant goes on, and gives the place back to the instruction that stood there. Null takes it away. */

@@ -84,9 +84,9 @@
     <string name="call_heard">네, 듣고 있어요. 말씀하세요.</string>
     <string name="pause_while_speaking">AI가 말할 때 마이크 끄기</string>
     <string name="need_browser">웹 브라우저가 필요해요.</string>
-    <string name="need_microphone">음성으로 쓰려면 마이크 권한을 허용해 주세요.</string>
+    <string name="need_microphone">음성으로 쓰려면 마이크 권한을 허용해 주세요. 마이크 없이 쓰려면 ‘글로 시작하기’를 눌러 주세요.</string>
     <string name="privacy_title">개인정보와 안전</string>
-    <string name="privacy_text">• 시작부터 멈춤까지 화면 사진(1초에 한 장 정도)과 마이크 소리가 Google Gemini API로 전송됩니다. “제비야” 하고 부르기 전에 들린 말도 함께 갑니다. 이 앱은 사진과 소리를 저장하지 않습니다.\n\n• 무료 등급 키로 보낸 내용은 Google의 제품 개선에 쓰이고 사람이 검토할 수 있습니다. Google은 무료 서비스에 민감하거나 비밀이거나 개인적인 정보를 보내지 말라고 안내합니다. 결제가 연결된 유료 프로젝트의 키는 제품 개선에 쓰지 않는다고 안내합니다.\n\n• 회원 명단, 상담 기록, 문자, 은행 화면에서는 켜지 마세요. 알림에 뜬 이름과 내용도 함께 전송됩니다.\n\n• 보내기, 결제, 삭제처럼 보이는 버튼은 누르기 전에 화면에서 한 번 더 묻습니다. 글자가 없는 그림 버튼은 알아보지 못할 수 있으니 화면을 지켜봐 주세요.\n\n• 은행·카드·증권 앱, 계좌·카드·주민등록번호가 보이는 화면, 비밀번호를 넣는 동안에는 화면과 소리 전송, 조작이 멈춥니다. 그림 속 번호처럼 알아보지 못하는 것도 있습니다. 더 보기 → 민감정보에서 막을 앱과 방법을 고를 수 있습니다. 권한 허용 창에서는 화면 전송과 조작이 멈춥니다.\n\n• 화면을 직접 만지면 하던 동작을 멈추게 되어 있지만, 확실히 끝내려면 알림을 누르거나 앱에서 멈춤을 누르세요.</string>
+    <string name="privacy_text">• 시작부터 멈춤까지 화면 사진(1초에 한 장 정도)과 마이크 소리가 Google Gemini API로 전송됩니다. “제비야” 하고 부르기 전에 들린 말도 함께 갑니다. 글로 부탁한 말도 가고, ‘내 방식’에 적은 글은 시작할 때마다 갑니다. 글로 하는 동안에는 마이크 소리를 보내지 않고, 적는 동안에는 화면 사진도 보내지 않습니다. 이 앱은 사진과 소리를 저장하지 않습니다.\n\n• 무료 등급 키로 보낸 내용은 Google의 제품 개선에 쓰이고 사람이 검토할 수 있습니다. Google은 무료 서비스에 민감하거나 비밀이거나 개인적인 정보를 보내지 말라고 안내합니다. 결제가 연결된 유료 프로젝트의 키는 제품 개선에 쓰지 않는다고 안내합니다.\n\n• 회원 명단, 상담 기록, 문자, 은행 화면에서는 켜지 마세요. 알림에 뜬 이름과 내용도 함께 전송됩니다.\n\n• 보내기, 결제, 삭제처럼 보이는 버튼은 누르기 전에 화면에서 한 번 더 묻습니다. 글자가 없는 그림 버튼은 알아보지 못할 수 있으니 화면을 지켜봐 주세요.\n\n• 은행·카드·증권 앱, 계좌·카드·주민등록번호가 보이는 화면, 비밀번호를 넣는 동안에는 화면과 소리 전송, 조작이 멈춥니다. 그림 속 번호처럼 알아보지 못하는 것도 있습니다. 더 보기 → 민감정보에서 막을 앱과 방법을 고를 수 있습니다. 권한 허용 창에서는 화면 전송과 조작이 멈춥니다.\n\n• 화면을 직접 만지면 하던 동작을 멈추게 되어 있지만, 확실히 끝내려면 알림을 누르거나 앱에서 멈춤을 누르세요.</string>
 
     <!-- 위젯과 빠른 설정 -->
     <string name="widget_name">제비 시작</string>
@@ -117,7 +117,7 @@
     <string name="confirm_yes">누르기</string>
     <string name="confirm_no">취소</string>
     <string name="pill_timeout">%1$d분이 지나 자동으로 끝났어요</string>
-    <string name="end_quiet">%1$s 동안 말이 없어서 자동으로 끝냈어요</string>
+    <string name="end_quiet">%1$s 동안 부탁이 없어서 자동으로 끝냈어요</string>
     <string name="model_switched">사용 한도에 닿아 %1$s 모델로 바꿨어요</string>
     <string name="model_switched_again">사용 한도에 닿아 %1$s 모델로 바꿨어요. 앞의 대화는 이어지지 않으니, 화면을 확인하고 다시 말씀해 주세요.</string>
     <string name="end_spent">쓸 수 있는 모델의 한도가 모두 끝났어요. 나중에 다시 시작하거나 AI Studio에서 한도를 확인해 주세요.</string>
@@ -140,8 +140,8 @@
     <string name="quiet_five">5분</string>
     <string name="quiet_off">끄기</string>
     <string name="total_minutes">%1$d분</string>
-    <string name="limit_actions">한 부탁에 30번까지만 움직여요. 여기서 멈췄어요. 이어서 하려면 말해 주세요.</string>
-    <string name="limit_failures">세 번 이어서 안 돼서 멈췄어요. 어떻게 할지 말해 주세요.</string>
+    <string name="limit_actions">한 부탁에 30번까지만 움직여요. 여기서 멈췄어요. 이어서 하려면 알려 주세요.</string>
+    <string name="limit_failures">세 번 이어서 안 돼서 멈췄어요. 어떻게 할지 알려 주세요.</string>
     <string name="end_loop">같은 일을 계속 되풀이해서 끝냈어요. 다시 시작해 주세요.</string>
     <string name="log_title">실행 기록</string>
     <string name="log_note">이 휴대폰에만 남아요. 화면 내용, 입력한 글자, 전화번호, API 키는 적지 않아요.</string>
@@ -259,11 +259,11 @@
     <string name="session_paused">일시정지 중</string>
     <string name="paused_now">일시정지했어요. 화면과 소리를 보내지 않아요. 제비를 누르면 다시 시작할 수 있어요.</string>
     <string name="resumed_now">다시 시작했어요.</string>
-    <string name="stopped_now">하던 동작을 멈췄어요. 다음 할 일을 말해 주세요.</string>
+    <string name="stopped_now">하던 동작을 멈췄어요. 다음 할 일을 알려 주세요.</string>
     <string name="muted_now">마이크를 껐어요. 제비를 누르면 다시 켤 수 있어요.</string>
     <string name="unmuted_now">마이크를 켰어요.</string>
     <string name="slow_wait">잠시만 기다려 주세요. 제비가 하고 있어요.</string>
-    <string name="slow_again">아직 답이 없어요. 한 번 더 말해 주세요.</string>
+    <string name="slow_again">아직 답이 없어요. 한 번 더 부탁해 주세요.</string>
     <string name="usage_title">사용량</string>
     <string name="usage_today">[오늘]</string>
     <string name="usage_time">쓴 시간: %1$s</string>
@@ -322,7 +322,7 @@
     <string name="version">버전 %1$s</string>
     <string name="mode_help">대신 눌러 주기</string>
     <string name="mode_teach">배우기</string>
-    <string name="mode_help_note">말로 부탁하면 제비가 대신 눌러 줘요.</string>
+    <string name="mode_help_note">말이나 글로 부탁하면 제비가 대신 눌러 줘요.</string>
     <string name="mode_teach_note">제비가 누를 곳을 짚어 주고, 직접 눌러 보며 배워요.</string>
     <string name="menu_teach">배우기 모드로</string>
     <string name="menu_help">대신 눌러 주기로</string>
@@ -349,4 +349,50 @@
     <string name="log_result_other">다른 곳을 누름</string>
     <string name="log_result_beside">빗나감</string>
     <string name="log_result_scrolled">화면을 밂</string>
+    <!-- 내 방식 -->
+    <string name="ways_title">내 방식</string>
+    <string name="ways_note">늘 이렇게 해 달라고 적어 두면 제비가 따라요. 적은 글은 시작할 때마다 Google로 함께 가요. 비밀번호나 다른 사람의 개인정보는 적지 마세요.\n\n보내기, 결제, 삭제 앞에서 묻는 일은 무엇을 적어도 그대로예요.</string>
+    <string name="ways_new">+ 한 줄 적기</string>
+    <string name="ways_add_title">한 줄 적기</string>
+    <string name="ways_edit_title">고치기</string>
+    <string name="ways_example">예: 길 찾기는 카카오맵으로</string>
+    <string name="ways_save">저장</string>
+    <string name="ways_delete">지우기</string>
+    <string name="ways_saved">다음에 시작할 때부터 따라요.</string>
+    <string name="ways_private">계좌, 카드, 주민등록번호처럼 보이는 번호가 있어 적지 않았어요.</string>
+    <string name="ways_same">이미 적혀 있어요.</string>
+    <string name="ways_empty">적은 글이 없어요.</string>
+    <string name="ways_full">20줄까지 적을 수 있어요. 하나를 지우고 적어 주세요.</string>
+    <string name="way_add">내 방식에 적어 둘까요?</string>
+    <string name="way_change">내 방식을 이렇게 바꿀까요?</string>
+    <string name="way_remove">내 방식에서 지울까요?</string>
+    <string name="way_detail">다음부터 늘 이렇게 할게요.</string>
+    <string name="way_add_yes">적어 두기</string>
+    <string name="way_change_yes">바꾸기</string>
+    <string name="way_remove_yes">지우기</string>
+    <string name="way_no">그만두기</string>
+    <string name="log_change_ways">내 방식 적기</string>
+    <string name="log_result_full">자리가 없음</string>
+    <string name="log_result_same">이미 적혀 있음</string>
+
+    <!-- 글로 부탁하기 -->
+    <string name="start_writing">글로 시작하기</string>
+    <string name="menu_write">글로 부탁하기</string>
+    <string name="write_talk">말로 하기</string>
+    <string name="write_stop">멈추기</string>
+    <string name="write_menu">메뉴</string>
+    <string name="write_send">보내기</string>
+    <string name="write_close">닫기</string>
+    <string name="write_hint">부탁할 일을 적어 주세요</string>
+    <string name="write_first">글로 하는 동안에는 마이크와 제비 목소리를 꺼요.</string>
+    <string name="write_reply">저를 누르면 답을 적을 수 있어요.</string>
+    <string name="write_empty">적은 글이 없어요.</string>
+    <string name="write_private">계좌, 카드, 주민등록번호처럼 보이는 번호가 있어 보내지 않았어요. 번호를 지우고 다시 보내 주세요.</string>
+    <string name="write_no_keyboard">자판이 안 보이면 글 칸을 한 번 눌러 주세요.</string>
+    <string name="write_failed">글 칸을 열지 못했어요. 말로 부탁해 주세요.</string>
+    <string name="writing_ready">글로 부탁할 수 있어요</string>
+    <string name="log_wrote">글로 부탁</string>
+    <string name="log_write_on">글로 하기 시작</string>
+    <string name="log_write_off">말로 하기로 돌아감</string>
+    <string name="log_write_keyboard">글 칸의 자판</string>
 </resources>

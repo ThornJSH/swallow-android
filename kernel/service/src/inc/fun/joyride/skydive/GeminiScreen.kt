@@ -24,6 +24,8 @@ internal class PictureSchedule {
         const val WINDOW_SETTLE_MS = 300L
         /** Refresh a still screen now and then so the connection and context stay current. */
         const val STILL_MS = 20_000L
+        /** A window of this app is gone from the frames after this long. */
+        const val PASSED_MS = 300L
     }
     private var lastSent = -INTERVAL_MS
     private var dirty = false
@@ -54,6 +56,16 @@ internal class PictureSchedule {
         requested = -1
         sentWindow = window
     }
+
+    private var pausedAt = false
+    private var openAt = 0L
+    /** What stood on the screen during a pause, such as the box that the user writes in, is in no picture. Only a frame
+     * from some time after it may be sent. */
+    fun pause(paused: Boolean, now: Long) {
+        if (pausedAt && !paused) openAt = now + PASSED_MS
+        pausedAt = paused
+    }
+    fun usable(frameAt: Long) = frameAt >= openAt
 
     /** The picture was refused after encoding. Keep the rate limit but owe another one. */
     fun refused() { sentWindow = -2 }
@@ -171,6 +183,7 @@ internal class GeminiScreen(private val context: Context, permission: Intent, pr
         val now = android.os.SystemClock.uptimeMillis()
         val epoch = generation()
         val image = held
+        schedule.pause(epoch == PAUSED, now)
         // Also while no picture is due, because the microphone must not hear what is private either.
         if ((shut || epoch < 0) && epoch != PAUSED && now - lookedAt >= LOOK_MS) check(now)
         // A new window is looked at when it opens, so that the microphone does not wait for the next picture.
@@ -183,7 +196,7 @@ internal class GeminiScreen(private val context: Context, permission: Intent, pr
             if (caret.seen(kind, now)) schedule.changed()
         }
         if (caret.stayed(now)) schedule.changed()
-        val due = schedule.due(now, epoch) && image != null && !shut
+        val due = schedule.due(now, epoch) && image != null && !shut && schedule.usable(heldAt)
         if (!due) cleanAt = -1
         // The page is read before and after its picture is taken, and both times nothing private may be there.
         // After something private the picture must be newer than the page without it.

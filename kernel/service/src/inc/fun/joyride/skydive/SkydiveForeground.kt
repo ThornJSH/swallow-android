@@ -28,6 +28,9 @@ class SkydiveForeground : android.app.Service() {
         private const val USAGE_MS = 15_000L
         private const val MENU_POLL_MS = 100L
         private const val SLOW_POLL_MS = 500L
+        private const val UNCOVER_MS = 50L
+        private const val UNCOVER_TRIES = 20
+        private val REFRESH_MS = longArrayOf(450, 1000)
         val active get() = current.value
     }
     private val main = Handler(Looper.getMainLooper())
@@ -75,14 +78,17 @@ class SkydiveForeground : android.app.Service() {
         val note = Notification.Builder(this, "session").setSmallIcon(R.drawable.notification_swallow)
             .setContentTitle(getString(R.string.session_active)).setContentText(getString(R.string.session_stop_hint))
             .setContentIntent(stop).setOngoing(true).build()
-        val audio = if (task.isEmpty()) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
+        // Whoever writes can start without the microphone, and then Android would not let the service name it.
+        val listens = task.isEmpty() && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        writing = task.isEmpty() && (intent.getBooleanExtra("writing", false) || !listens)
+        val audio = if (listens) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
         startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or audio)
         // A task without a voice is done by itself. There is nobody to teach.
         teaching = task.isEmpty() && GeminiKey(this).teach
-        microphone = if (task.isEmpty()) SessionMicrophone(
+        microphone = if (listens) SessionMicrophone(
             record = { enabled, applied -> peer?.setRecording(enabled, applied) },
             status = { if (active === this) MainActivity.update(getString(it)) }
-        ) else null
+        ).also { if (writing) it.mute(true) } else null
         current.value = this
         registerReceiver(locked, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
         try {
@@ -90,7 +96,7 @@ class SkydiveForeground : android.app.Service() {
             controls = SkydiveOverlays(ax, timing.getJSONObject("overlay").getLong("announcementMs"),
                 offer = ::menu, changed = ::hold, choose = ::chosen)
             controls!!.teaching = teaching
-            controls!!.menu.elsewhere = { lesson?.touched() }
+            controls!!.menu.elsewhere = { if (!covered) lesson?.touched() }
             controls!!.menu.called = ::pressed
             ax.hearKeys(true)
             gesture = SkydiveGesture(ax, screen, controls!!, timing.getJSONObject("input").getLong("skydiveHoldMs"))
@@ -131,9 +137,12 @@ class SkydiveForeground : android.app.Service() {
         log("private_screen", found?.kind?.name?.lowercase() ?: "over")
         // First, so that the model hears why a step ended.
         peer?.shut(shut)
-        if (found != null) steps?.stop()
+        if (found != null) {
+            steps?.stop()
+            pad?.close()
+        }
         confirm?.close()
-        microphone?.pause(paused || shut)
+        listen()
         observe(force = true)
         controls?.rest(paused || shut)
         if (found != null) tellShield(found) else controls?.announce(getString(R.string.private_over))
@@ -181,6 +190,11 @@ class SkydiveForeground : android.app.Service() {
     }
     /** The bird was pressed. While it waits for its name that calls it, and the next press opens the menu. */
     private fun pressed(): Boolean {
+        if (covered) {
+            pad?.close()
+            return true
+        }
+        if (writing && confirm?.open != true && openPad()) return true
         if (active !== this || !joined || !asleep || paused || shut || muted != false) return false
         attend(true)
         peer?.wake()
@@ -196,15 +210,21 @@ class SkydiveForeground : android.app.Service() {
 
     /** The menu opened or closed. What the model asks for waits meanwhile, or it could press the menu itself. */
     private fun hold() {
-        menuOpen = active === this && controls?.menu?.open == true
-        if (active === this) peer?.hold(menuOpen, paused)
+        val was = menuOpen
+        menuOpen = active === this && (covered || controls?.menu?.open == true)
+        if (active !== this) return
+        peer?.hold(menuOpen, paused)
+        // A page that stands still gives no new frame by itself, and only a new one may be sent now.
+        if (was && !menuOpen) for (ms in REFRESH_MS) main.postDelayed({ if (active === this) controls?.refresh() }, ms)
     }
     private fun menu() = getString(if (teaching) R.string.menu_note_teach else R.string.menu_note, UsageWords.time(this, peer?.usage?.spentMs() ?: 0)) to
         MenuChoice.now(joined, paused, peer?.acting == true || controls?.thinking == true || lesson?.active == true, muted, controls?.drawn == true,
-            shut, guard.asks && shield?.kind != PrivateWords.Kind.PASSWORD, teaching)
+            shut, guard.asks && shield?.kind != PrivateWords.Kind.PASSWORD, teaching, writing)
     private fun chosen(choice: MenuChoice) {
         if (active !== this) return
         when (choice) {
+            MenuChoice.WRITE -> openPad()
+            MenuChoice.TALK -> setWriting(false)
             MenuChoice.STOP -> {
                 log("stop_button", "ok")
                 halt()
@@ -232,6 +252,135 @@ class SkydiveForeground : android.app.Service() {
         confirm?.close()
         interruptInput()
         controls?.announce(getString(R.string.stopped_now))
+    }
+
+    /** The user writes, and the microphone and the voice stay off until they want to speak again. */
+    @Volatile internal var writing = false
+        private set
+    /** The box to write in has the focus, so no app has it. The page under it still counts as the page, and as while the
+     * menu is open nothing is seen, heard, pressed or typed. */
+    @Volatile internal var covered = false
+        private set
+    private var pad: WritePad? = null
+    private var draft = ""
+    /** What the assistant said last to somebody who reads. */
+    private var said = ""
+    private var menuNext = false
+    private fun listen() = microphone?.pause(paused || shut || covered)
+
+    /** True when the box is open now. */
+    private fun openPad(): Boolean {
+        if (active !== this || !joined || paused || shut || covered) return false
+        // Whoever writes something new does not press yes.
+        confirm?.close()
+        observe()
+        covered = true
+        hold()
+        listen()
+        peer?.hush(true)
+        val board = pad ?: SkydiveWrite(ax, Desk()) { controls?.menu?.passed(it) }.also { pad = it }
+        try {
+            board.open(WritePad.Page(said, draft, talks = writing && microphone != null,
+                stops = peer?.acting == true || controls?.thinks == true, first = !writing))
+        } catch (e: RuntimeException) {
+            // A page of its own could stand in for the box here. See WritePad.
+            Log.w("Joyride", "Could not open the box to write in: " + e.javaClass.simpleName)
+            log("write_keyboard", "failed")
+            uncover(0)
+            controls?.announce(getString(R.string.write_failed))
+            return false
+        }
+        return true
+    }
+    private inner class Desk : WritePad.Desk {
+        override fun send(text: String): String? {
+            if (active !== this@SkydiveForeground || !covered || shut || paused) return getString(R.string.write_failed)
+            // Before anything leaves the phone, and whatever is chosen for private pages.
+            if (PrivateWords.typed(text) != null) {
+                log("wrote", "private")
+                return getString(R.string.write_private)
+            }
+            log("wrote", "ok")
+            setWriting(true)
+            controls?.answered()
+            said = ""
+            // The model has to be told before the box lets go of what it asked for.
+            peer?.letter(text)
+            pad?.close()
+            draft = ""
+            return null
+        }
+        override fun talk() {
+            pad?.close()
+            setWriting(false)
+        }
+        override fun stop() = chosen(MenuChoice.STOP)
+        override fun menu() {
+            menuNext = true
+            pad?.close()
+        }
+        override fun typing() { peer?.typing() }
+        override fun keyboard(found: Boolean) = log("write_keyboard", if (found) "ok" else "not_found")
+        override fun closed(draft: String) {
+            this@SkydiveForeground.draft = draft
+            uncover()
+        }
+    }
+    /** The box is gone. The app under it gets the focus back a moment later, and only then everything goes on. */
+    private fun uncover(tries: Int = UNCOVER_TRIES) {
+        if (active !== this || !covered) return
+        if (tries > 0 && runCatching { ax.target() }.getOrNull() == null) {
+            main.postDelayed({ uncover(tries - 1) }, UNCOVER_MS)
+            return
+        }
+        if (menuNext) controls?.menu?.show()
+        menuNext = false
+        covered = false
+        peer?.hush(writing)
+        listen()
+        observe()
+        hold()
+    }
+    internal fun setWriting(value: Boolean) {
+        if (active !== this || writing == value) return
+        writing = value
+        log(if (value) "write_on" else "write_off", "ok")
+        microphone?.mute(value)
+        peer?.write(value)
+        if (value) return
+        controls?.answered()
+        controls?.announce(getString(R.string.unmuted_now))
+    }
+    /** What the assistant says to somebody who reads. `asks`: it is their turn. */
+    fun answer(text: String, asks: Boolean) {
+        if (active !== this || !writing) return
+        said = text
+        pad?.answered(text)
+        controls?.answer(text, if (asks) getString(R.string.write_reply) else null)
+    }
+
+    /** Keeps, changes or forgets one of the user's ways. Only their own press on this phone does it. */
+    private fun changeWay(params: JSONObject, done: (JSONObject) -> Unit) {
+        val settings = GeminiKey(this)
+        val action = params.optString("action")
+        val old = params.optString("old")
+        fun answer(code: String) = done(JSONObject().put("code", code).put("ways", org.json.JSONArray(settings.ways)))
+        val (result, next) = Ways.change(settings.ways, action, params.optString("text"), old)
+        if (result != Ways.Result.OK) return answer(result.name.lowercase())
+        val panel = confirm ?: return answer("failed")
+        val line = if (action == "remove") "“$old”" else "“${if (action == "add") next.last() else next[settings.ways.indexOf(old)]}”"
+        val (title, yes) = when (action) {
+            "add" -> R.string.way_add to R.string.way_add_yes
+            "change" -> R.string.way_change to R.string.way_change_yes
+            else -> R.string.way_remove to R.string.way_remove_yes
+        }
+        cue("asking")
+        panel.ask(getString(title), line + (if (action == "remove") "" else "\n" + getString(R.string.way_detail)), yes, R.string.way_no) { kept ->
+            cue("thinking")
+            if (active !== this) return@ask
+            if (kept) settings.ways = next
+            answer(if (kept) "ok" else "declined")
+        }
     }
 
     /** Learning mode. While it is on, nothing in here may press, type, open or switch anything. See `dispatch` and `direct`. */
@@ -300,8 +449,9 @@ class SkydiveForeground : android.app.Service() {
             lesson?.clear()
             steps?.stop()
             confirm?.close()
+            pad?.close()
         }
-        microphone?.pause(value || shut)
+        listen()
         interruptInput()
         controls?.rest(value || shut)
         controls?.announce(getString(if (value) R.string.paused_now else R.string.resumed_now))
@@ -342,10 +492,11 @@ class SkydiveForeground : android.app.Service() {
             return refuse("ok")
         }
         // Whatever the model or its engine asks for, a learner's phone is touched by nobody else.
-        if (teaching && !name.startsWith("teach_")) return refuse("teaching")
+        if (teaching && !name.startsWith("teach_") && name != "ways_change") return refuse("teaching")
         if (paused) return refuse("stopped")
         if (active !== this || confirm?.open == true) return refuse("refused")
         if (menuOpen) { main.postDelayed({ direct(name, params, tries, done) }, MENU_POLL_MS); return }
+        if (name == "ways_change") return if (shut) refuse("private") else changeWay(params) { if (active === this) done(it) }
         observe()
         if (target == null) {
             // While one page replaces another there is no window to read for a moment. A protected page stays.
@@ -446,17 +597,19 @@ class SkydiveForeground : android.app.Service() {
         main.removeCallbacks(deadline)
         joined = true
         controls?.connected(voice)
-        if (voice) microphone?.connect() else MainActivity.update(getString(R.string.working))
+        microphone?.connect() ?: MainActivity.update(getString(if (voice) R.string.writing_ready else R.string.working))
         observe()
         showNotice()
         main.postDelayed(watchQuiet, 1000)
         main.postDelayed(watchSlow, SLOW_POLL_MS)
         main.postDelayed(watchUsage, USAGE_MS)
+        if (writing) openPad()
         Log.i("Joyride", "Connected in ${SystemClock.elapsedRealtime()-start} ms")
     }
 
     internal fun setMicrophoneMuted(value: Boolean) {
         if (active !== this) return
+        if (!value && writing) return setWriting(false)
         microphone?.mute(value)
         // Whoever turns it on wants to speak.
         if (!value) peer?.wake()
@@ -475,7 +628,8 @@ class SkydiveForeground : android.app.Service() {
     }
 
     fun observe(force: Boolean = false) {
-        if (active !== this) return
+        // The box has the focus now. The app under it did not go away.
+        if (active !== this || covered) return
         val bounds = ax.getSystemService(WindowManager::class.java)!!.maximumWindowMetrics.bounds
         val resized = bounds != screen
         val seen = runCatching { ax.target() }.getOrNull()
@@ -635,6 +789,7 @@ class SkydiveForeground : android.app.Service() {
         lesson?.close()
         steps?.close()
         confirm?.close()
+        pad?.close()
         saveUsage(last = true)
         peer?.close()
         val pillShown = try {

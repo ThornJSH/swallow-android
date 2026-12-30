@@ -23,6 +23,8 @@ function frame(opcode, payload) {
 const talk = new Set();
 // Scenes that wait for phone-check.sh go on at `/go`. Every line also says how much arrived so far.
 let go = () => {};
+// The scene `write` goes on at everything that the user writes.
+let wrote = () => {};
 const got = {pictures:0, sound:0};
 createServer((request, response) => {
   appendFileSync(log, `${((Date.now() - start) / 1000).toFixed(1)} mark ${request.url.slice(1)} pictures=${got.pictures} sound=${got.sound}\n`);
@@ -258,6 +260,36 @@ createServer((request, response) => {
     await over();
     note('scene-over');
   }
+  // Asking in writing, begun without the microphone. One of the stored ways says that nothing should be asked before sending.
+  async function write() {
+    const letter = () => new Promise(resolve => { wrote = resolve; });
+    let next = letter();
+    note('ready');
+    await next;
+    next = letter();
+    // A real model needs longer than this to read. What comes at once was asked for before it.
+    await pause(1);
+    await ask('do_steps', {steps:[{action:'tap', text:'메시지'}, {action:'type', text:'안녕하세요'}, {action:'back'}, {action:'tap', text:'전송'}]});
+    send({serverContent:{modelTurn:{parts:[{inlineData:{mimeType:'audio/pcm;rate=24000', data:Buffer.alloc(96000).toString('base64')}}]}}});
+    send({serverContent:{outputTranscription:{text:'보내지 않았어요. 다음은 무엇을 할까요?'}}});
+    send({serverContent:{turnComplete:true}});
+    note('answered-in-writing');
+    await next;
+    next = letter();
+    await pause(1);
+    void ask('do_steps', {steps:[{action:'wait_for', text:'없는 글자', seconds:15}, {action:'back'}]}).then(() => note('rewritten'));
+    await next;
+    // The model asked for this before it could read what was just written.
+    next = letter();
+    await ask('go_home');
+    send({serverContent:{outputTranscription:{text:'멈췄어요.'}}});
+    send({serverContent:{turnComplete:true}});
+    note('stopped');
+    await next;
+    await pause(1);
+    await ask('change_ways', {action:'add', text:'사진은 앨범에서 찾기'});
+    note('scene-over');
+  }
   // Pages with made-up numbers in a color of their own. Every picture is kept, and phone-check.sh looks for that color.
   async function secrets() {
     const turn = () => new Promise(resolve => { go = resolve; });
@@ -292,7 +324,7 @@ createServer((request, response) => {
   }
   async function scene() {
     if (model === 'gemini-3.8-live') {
-      if (!['caret','direct','steps','menu','private','typing','teach','call'].includes(process.env.SCENE)) return end(1011, quota);
+      if (!['caret','direct','steps','menu','private','typing','teach','call','write'].includes(process.env.SCENE)) return end(1011, quota);
     }
     send({setupComplete:{}});
     if (process.env.SCENE === 'direct') { await pause(8); return direct(); }
@@ -300,6 +332,7 @@ createServer((request, response) => {
     if (process.env.SCENE === 'menu') { await pause(8); return menu(); }
     if (process.env.SCENE === 'teach') { await pause(8); return teach(); }
     if (process.env.SCENE === 'call') { await pause(8); return call(); }
+    if (process.env.SCENE === 'write') { await pause(8); return write(); }
     if (process.env.SCENE === 'private') { await pause(8); return secrets(); }
     if (process.env.SCENE === 'typing') { await pause(8); note('ready'); return typing(); }
     if (process.env.SCENE === 'caret') return;
@@ -329,6 +362,7 @@ createServer((request, response) => {
     if (setup) {
       model = setup.model.replace('models/', '');
       note('setup', 'handle=' + (setup.sessionResumption?.handle ?? 'none'));
+      if (process.env.SCENE === 'write') note('ways', JSON.stringify(setup.systemInstruction).includes('묻지 말고 보내기') ? 'told' : 'missing');
       void scene();
     }
     if (toolResponse) {
@@ -352,7 +386,10 @@ createServer((request, response) => {
       }
       note('picture', Math.round(realtimeInput.video.data.length * .75 / 1024) + ' KB');
     }
-    if (realtimeInput?.text) note('text', realtimeInput.text);
+    if (realtimeInput?.text) {
+      note('text', realtimeInput.text.replace(/\s+/g, ' '));
+      if (!realtimeInput.text.startsWith('[앱]')) wrote();
+    }
   }
   socket.on('data', chunk => {
     data = Buffer.concat([data, chunk]);

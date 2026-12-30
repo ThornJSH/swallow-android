@@ -106,6 +106,25 @@ const parts = {
     if (!(marks[1]?.sound > marks[0]?.sound)) wrong('call: no sound left the phone while it waited for its name');
     if (!log.some(l => l.kind === 'scene-over')) wrong('call: the scenes did not come to their end');
   },
+  write(read, wrong) {
+    const log = lines(read('fake-new-write.txt')), answers = log.filter(l => l.kind === 'answer' && l.name !== 'task_done');
+    const newer = /just written something new/;
+    const want = [['do_steps',declined], ['do_steps',newer], ['go_home',newer], ['change_ways','ok']];
+    want.forEach(([name, result], i) => {
+      const got = answers[i];
+      if (got?.name !== name || !fits(result, got.result)) wrong(`write: call ${i + 1}, ${name}, answered ${short(got?.result)} instead of ${result}`);
+    });
+    if (log.find(l => l.kind === 'ways')?.more !== 'told') wrong('write: the ways of the user were not in the instructions');
+    const marks = log.filter(l => l.kind === 'mark'), mark = name => marks.find(l => l.more === name) ?? {pictures:NaN};
+    if (mark('open').pictures !== mark('still-open').pictures) wrong('write: pictures left the phone while the box was open');
+    if (!(mark('pictures-again').pictures > mark('still-open').pictures)) wrong('write: no pictures after the box had closed');
+    if (marks.some(l => l.sound)) wrong('write: sound left the phone');
+    // The model has to see the page that the words are about.
+    const letters = log.flatMap((l, i) => l.kind === 'text' && !l.more.startsWith('[앱]') ? [i] : []);
+    if (letters.length !== 4) wrong(`write: ${letters.length} of 4 letters arrived`);
+    for (const i of letters) if (log.slice(0, i).findLast(l => ['picture','text','answer'].includes(l.kind))?.kind !== 'picture') wrong(`write: no picture came right before "${log[i].more}"`);
+    if (!log.some(l => l.kind === 'scene-over')) wrong('write: the scenes did not come to their end');
+  },
   teach(read, wrong) {
     const log = lines(read('fake-new-teach.txt')), teaching = /Learning mode is on/;
     const until = kind => log.slice(0, log.findIndex(l => l.kind === kind) + 1);

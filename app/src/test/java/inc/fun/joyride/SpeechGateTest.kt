@@ -62,6 +62,22 @@ class SpeechGateTest {
         assertEquals(listOf(3, 4, 6), played)
     }
 
+    @Test fun whileTheUserWritesNothingIsHeardAndLaterNothingOldComesBack() {
+        val gate = SpeechGate<Int>(false) { played.add(it) }
+        gate.apply("hold")
+        gate.accept(listOf(1))
+        gate.silent = true
+        gate.apply("play")
+        gate.accept(listOf(2))
+        gate.apply("hold")
+        gate.accept(listOf(3))
+        gate.silent = false
+        gate.apply("play")
+        assertEquals(emptyList<Int>(), played)
+        gate.accept(listOf(4))
+        assertEquals(listOf(4), played)
+    }
+
     @Test fun textOnlyPlaysNothingWhateverArrives() {
         val gate = SpeechGate<Int>(true) { played.add(it) }
         gate.accept(listOf(1))

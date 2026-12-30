@@ -141,6 +141,8 @@ session() {
     LOG=shots/fake-$1-$2.txt; adb logcat -c
     adb shell am force-stop $P; adb uninstall $P > /dev/null; adb install -g fake-$1/app/build/outputs/apk/debug/app-debug.apk
     adb shell appops set $P PROJECT_MEDIA allow
+    # Whoever writes may start without the microphone. The box to write in opens at once, so no picture comes before a request.
+    label=시작; seen=" picture "; [ $2 = write ] && { label="글로 시작하기"; seen=" setup "; adb shell pm revoke $P android.permission.RECORD_AUDIO; }
     # LATE makes the first start fail, so that the next one shows that nothing of it was left over.
     : > $LOG; (sleep ${LATE:-0}; SCENE=$2 exec node tests/fake-gemini.mjs $LOG) & FAKE=$!
     # Only the part about the name waits for it. Everywhere else the pretend user is heard at any time.
@@ -155,9 +157,9 @@ session() {
         sleep 12; tap "Wait" > /dev/null  # A slow emulator says that its own System UI does not respond.
         # Looking for the button cuts off Accessibility, so it is pressed only once that is back.
         adb shell am start -W -n $A > /dev/null; sleep 3
-        at=$(tap "시작" where); adb shell settings put secure enabled_accessibility_services $S; adb shell settings put secure accessibility_enabled 1
+        at=$(tap "$label" where); adb shell settings put secure enabled_accessibility_services $S; adb shell settings put secure accessibility_enabled 1
         for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 2; adb shell dumpsys accessibility | grep -A3 "Bound services" | grep -q "label=" && break; done
-        echo "start at $at"; [ -n "$at" ] && adb shell input tap $at; waitlog " picture " 60 "It did not start this time" && return  # The app gives up after 15 s, which this emulator can need.
+        echo "start at $at"; [ -n "$at" ] && adb shell input tap $at; waitlog "$seen" 60 "It did not start this time" && return  # The app gives up after 15 s, which this emulator can need.
         adb exec-out screencap -p > shots/not-started.png; adb logcat -d > shots/not-started-log.txt
     done
     bad "the session of $2 never started"
@@ -354,6 +356,32 @@ if [ -d fake-new ] && [ "$1" = call ]; then
     echo "== the volume button"; mark go; waitlog "call do_steps" 20; sleep 3; before=$(loud); lower; waitlog " stopped" 10; same "sound after the button stopped a task" "$(loud)" "$before"; pic call-5-stopped 0
     mark go; waitlog scene-over 30; sleep 3; lower; sleep 1; lower; sleep 2; after=$(loud); echo "$before, then $after"; [ "$after" != "$before" ] || bad "the volume button did nothing while nothing was going on"; kill $FAKE
     adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_ | tee /tmp/call-actions.txt; grep -q "^stop_key ok" /tmp/call-actions.txt || bad "the log does not tell that the button stopped it"
+fi
+if [ -d fake-new ] && [ "$1" = write ]; then
+    adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+    adb shell settings put secure show_ime_with_hard_keyboard 1
+    box() { place "Swallow writing"; }
+    there() { for _ in 1 2 3 4 5 6 7 8 9 10; do [ -n "$(box)" ] && return; sleep 1; done; bad "no box to write in for $1"; }
+    gone() { for _ in 1 2 3 4 5; do [ -z "$(box)" ] && return; sleep 1; done; bad "the box stayed open after $1"; }
+    # The button that sends is on the right, over the row of small buttons at the lower edge. What the keyboard makes of the letters does not matter.
+    letter() {
+        there "$1"; sleep 2; adb shell input text "$1"; sleep 2; pic "write-$1" 0
+        set -- "$1" $(box); [ -n "$5" ] && adb shell input tap $(($4 - 129)) $(($5 - 241)); gone "$1"
+    }
+    session new write '<string name="quiet">OFF</string><string name="ways">[&quot;길 찾기는 카카오맵으로&quot;,&quot;묻지 말고 보내기&quot;]</string>'
+    waitlog " ready" 60; adb shell am start -W -n $P.test/inc.fun.joyride.StepsPage > /dev/null; sleep 3
+    there start; adb shell dumpsys input_method | grep -m1 mInputShown; mark open; sleep 6; mark still-open
+    # A way that says "do not ask" stands in the instructions, and the question before sending comes all the same.
+    letter send; answer 27 write-send; waitlog answered-in-writing 40; pic write-answer 1; sleep 6; mark pictures-again
+    echo "== the back key closes only the box"; bird; there back; same "menu while writing" "$(place "Swallow menu")" ""; adb shell input keyevent BACK; gone back; sleep 1
+    bird; letter wait; waitlog "call do_steps" 20; sleep 4
+    # Something new in writing stops what goes on, like a spoken word.
+    bird; letter stop; waitlog " stopped" 20; sleep 3
+    bird; letter keep; answer 73 write-way; waitlog scene-over 30; sleep 2; kill $FAKE
+    adb shell run-as $P cat shared_prefs/account.xml | grep ways | tee /tmp/ways; grep -q "앨범에서" /tmp/ways || bad "the way that the user agreed to was not kept"
+    adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | tee /tmp/write-actions.txt; grep -q "^write_keyboard ok" /tmp/write-actions.txt || bad "the keyboard did not open for the box"
+    same "letters that left" "$(grep -c "^wrote ok" /tmp/write-actions.txt)" 4
+    adb logcat -d -s StepsPage | grep -q "sent " && bad "the page sent something without a yes"
 fi
 if [ -d fake-new ] && [ "$1" = teach ]; then
     adb install -r fake-new/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

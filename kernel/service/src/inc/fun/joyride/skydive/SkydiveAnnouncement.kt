@@ -24,7 +24,7 @@ internal class SkydiveAnnouncement(context: Context, private val durationMs: Lon
     private val besideCursor: Boolean = false) : LinearLayout(context) {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
     private val words = TextView(context).apply {
-        maxLines = 5
+        maxLines = LINES
         ellipsize = TextUtils.TruncateAt.END
         textSize = SkydiveBubble.TEXT_SIZE
         typeface = SkydiveBubble.typeface
@@ -67,9 +67,11 @@ internal class SkydiveAnnouncement(context: Context, private val durationMs: Lon
     var standing: String? = null
         set(value) {
             field = value
-            if (value != null) show(value, persistent = true) else dismiss()
+            if (value != null) show(value, persistent = true, lines = standingLines) else dismiss()
         }
-    private val expiry = Runnable { standing?.let { show(it, persistent = true) } ?: if (besideCursor) fadeOut() else dismiss() }
+    /** Set before `standing`. */
+    var standingLines = LINES
+    private val expiry = Runnable { standing?.let { show(it, persistent = true, lines = standingLines) } ?: if (besideCursor) fadeOut() else dismiss() }
 
     init {
         visibility = INVISIBLE
@@ -90,10 +92,12 @@ internal class SkydiveAnnouncement(context: Context, private val durationMs: Lon
         bubble.fit(words.lineCount, height)
     }
 
-    fun show(value: String, persistent: Boolean = false): Boolean {
+    /** `lines`: how many may show. An answer in writing gets more room, and more time in `ms`. */
+    fun show(value: String, persistent: Boolean = false, ms: Long = durationMs, lines: Int = LINES): Boolean {
         if (!isAttachedToWindow || value.isBlank() || value.length > 8192) return false
         dots?.cancel()
         dots = null
+        words.maxLines = lines
         if (besideCursor && persistent && value.endsWith("...") && ValueAnimator.areAnimatorsEnabled()) {
             showConnecting(value)
         } else words.text = value.trim()
@@ -106,7 +110,7 @@ internal class SkydiveAnnouncement(context: Context, private val durationMs: Lon
                 animate().alpha(1f).translationY(0f).setDuration(140).start()
             }
         }
-        if (!persistent) postDelayed(expiry, durationMs)
+        if (!persistent) postDelayed(expiry, ms)
         return true
     }
 
@@ -136,5 +140,14 @@ internal class SkydiveAnnouncement(context: Context, private val durationMs: Lon
     override fun onDetachedFromWindow() {
         dismiss()
         super.onDetachedFromWindow()
+    }
+
+    companion object {
+        const val LINES = 5
+        /** For an answer to somebody who can't hear it. */
+        const val ANSWER_LINES = 9
+        private const val LETTER_MS = 90L
+        /** Time to read an answer. */
+        fun readingMs(length: Int, least: Long) = (length * LETTER_MS).coerceIn(least, 30_000L)
     }
 }

@@ -268,8 +268,8 @@ private class KeyProblemView(context: Context, change: () -> Unit) :
     fun show(reason: String) { detail.text = reason }
 }
 
-internal class HomeView(context: Context, start: () -> Unit, options: (View) -> Unit, privacy: () -> Unit, teach: (Boolean) -> Unit) :
-    FrameLayout(context) {
+internal class HomeView(context: Context, start: () -> Unit, options: (View) -> Unit, privacy: () -> Unit, teach: (Boolean) -> Unit,
+    write: () -> Unit = {}) : FrameLayout(context) {
     private val art = SwallowView(context, SwallowView.Scene.HOME)
     private val control = FrameLayout(context)
     private var access: KeyProblemView? = null
@@ -300,6 +300,13 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         cornerRadius = context.dp(radius).toFloat()
     }
     private val footer = LinearLayout(context)
+    /** For whoever can't speak here, or not at all. It needs no microphone. */
+    private val writing = context.label(context.getString(R.string.start_writing), size = 17, color = SwallowView.SKY, weight = 600).apply {
+        minimumHeight = context.dp(52)
+        setPadding(context.dp(20), 0, context.dp(20), 0)
+        filterTouchesWhenObscured = true
+        setOnClickListener { write() }
+    }
     private val status = context.label("").apply { accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
     private val menu = ImageButton(context).apply {
         setImageResource(R.drawable.more)
@@ -361,6 +368,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPagePadding()
+            addView(writing, WRAP_CONTENT, WRAP_CONTENT)
             addView(context.label(context.getString(R.string.privacy_title), color = ink, weight = 600).apply {
                 minimumHeight = context.dp(48)
                 setOnClickListener { privacy() }
@@ -402,6 +410,7 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         control.visibility = GONE
         modes.visibility = GONE
         status.visibility = GONE
+        writing.visibility = GONE
         menu.visibility = VISIBLE
         val panel = access ?: KeyProblemView(context, change).also {
             access = it
@@ -429,6 +438,8 @@ internal class HomeView(context: Context, start: () -> Unit, options: (View) -> 
         button.isEnabled = live || !pending
         button.isLongClickable = !live && !pending
         menu.visibility = if (pending) INVISIBLE else VISIBLE
+        // It keeps its place, so that nothing jumps.
+        writing.visibility = if (live || pending) INVISIBLE else VISIBLE
         if (addWidget != null && !live && !pending && message.isEmpty()) {
             status.setText(R.string.add_widget)
             status.setTextColor(SwallowView.SKY)

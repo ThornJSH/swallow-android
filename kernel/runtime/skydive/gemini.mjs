@@ -5,6 +5,7 @@ import {systemPrompt} from './prompt.mjs';
 import {BadCall, directAnswer, directArguments, directCommand, directCommands} from './direct.mjs';
 import {HESITATE_MS, TEACHING, asks, deed, pointPlan, pointed, teachDeclarations, teachOff, teachOn, teachRules, unmarked} from './teach.mjs';
 import {AWAKE_MS, CALL, CALLED_LATE, LATE_MS, NOT_CALLED, OWED_MS, TALK_MS, nameListener} from './wake.mjs';
+import {wayAnswer, wayDeclaration, wayPlan, waysOf} from './ways.mjs';
 import {haltWords, stepDeclarations, stepPlan, stepProblem, stepsAnswer} from './steps.mjs';
 
 const GRID = 1000;
@@ -68,6 +69,7 @@ export const functionDeclarations = [
   declare('clear_drawings', 'Remove everything drawn over the screen.'),
   ...directCommands.map(({name, description, parameters, required}) => declare(name, description, parameters, required)),
   ...teachDeclarations.map(({name, description, parameters, required}) => declare(name, description, parameters, required)),
+  declare(wayDeclaration.name, wayDeclaration.description, wayDeclaration.parameters, wayDeclaration.required),
   declare('end_session', 'Stop screen sharing and end the session. Use it only when the user asks to finish.'),
 ];
 
@@ -81,7 +83,7 @@ export const doneDeclaration = {
 // One message fits gemini-3.8-live, gemini-4-live and gemini-live-1: with no thinking level set, all three
 // take BLOCKING functions and SILENT answers. History settings and model turns are not sent, because Live 1 refuses them.
 // Optional fields a model may refuse are left out one step at a time.
-export function setupMessage({model, voice = 'Kore', replies = 'needed', teach = false, byName = false}, {handle, fallback = 0} = {}) {
+export function setupMessage({model, voice = 'Kore', replies = 'needed', teach = false, byName = false, ways = []}, {handle, fallback = 0} = {}) {
   // Being called by name asks for one more optional field, and that one goes first.
   const less = byName ? fallback - 1 : fallback;
   if (typeof model !== 'string' || !/^[a-z0-9][a-z0-9.\-]{2,80}$/.test(model)) throw Error('Invalid Gemini model');
@@ -93,7 +95,7 @@ export function setupMessage({model, voice = 'Kore', replies = 'needed', teach =
       ...(less < 2 && {mediaResolution:'MEDIA_RESOLUTION_HIGH'}),
       speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}},
     },
-    systemInstruction:{parts:[{text:systemPrompt(replies, teach, byName)}]},
+    systemInstruction:{parts:[{text:systemPrompt(replies, teach, byName, ways)}]},
     tools:[{functionDeclarations:[...functionDeclarations, less > 0 ? {...doneDeclaration, behavior:'BLOCKING'} : doneDeclaration]}],
     realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:700}},
     // Without compression a session with video ends after about two minutes.
@@ -195,6 +197,10 @@ export function captionTail(value, limit = 90) {
 const SILENT_MS = 3000;
 export const SILENT = '[앱] 동작을 한 뒤 아무 말 없이 멈췄습니다. 부탁받은 일이 화면에서 다 되었으면 task_done을 호출하세요. ' +
   '남았으면 이어서 하고, 사용자가 정하거나 해 주어야 하면 무엇이 필요한지 한 문장으로 물어보세요.';
+// An action that the model asked for before it could read what the user just wrote arrives at the latest this long after it.
+const CROSSED_MS = 500;
+/** The most of an answer that is shown in writing. */
+const ANSWER_MAX = 1500;
 // How long silence is kept after task_done.
 const HOLD_MS = 1500;
 
@@ -303,8 +309,9 @@ export function requestLimits(stopped) {
   };
 }
 // What the model may still use while the user learns. Nothing here touches an app.
-const LEARNING = new Set(['point_to','look','wait','show_message','draw_on_screen','clear_drawings','task_done','end_session']);
-const QUIT = 'Stopped by the user with a button on the phone. Do not go on with it. Call no function until they speak again.';
+const LEARNING = new Set(['point_to','change_ways','look','wait','show_message','draw_on_screen','clear_drawings','task_done','end_session']);
+const QUIT = 'Stopped by the user with a button on the phone. Do not go on with it. Call no function until they ask for something again.';
+const REWRITTEN = 'Not done, because the user has just written something new, which comes next. Follow that. Go on with this only if it still fits.';
 const PRIVATE = 'A bank app, a password or the number of an account, a card or a person is on the screen. This app stays away from that: no picture, no sound and no touch until it is gone. ' +
   'Tell the user in one short sentence that you leave this page to them and go on when they leave it. Never say what the page may hold. Call no function.';
 const SECRET = 'Not typed. It looks like the number of an account, a card or a person, and this app never types those, not in pieces either. Ask the user to type it. Do not repeat the number.';
@@ -316,7 +323,7 @@ const LIMIT_ANSWER = {
 
 export function geminiSession({config, task = '', send, ready, close, commands, redirect, announce,
     requestFrame, reconnect, forget = () => {}, switched = () => {}, direct = async () => ({code:'failed'}), limited = () => {}, log = () => {}, voice = () => {}, cue = () => {}, busy:showBusy = () => {},
-    showAwake = () => {}, chirp = () => {}, speaking = () => false, voiced = () => false, now = Date.now}) {
+    showAwake = () => {}, answer = () => {}, chirp = () => {}, speaking = () => false, voiced = () => false, now = Date.now}) {
   let started = false, connected = false, ended = false, fallback = 0, leaving = false;
   let handle, timeout, link = 0, reconnects = 0, batch = 0, serial = 0;
   // Models that take over, once each and in this order, when a usage limit runs out.
@@ -343,6 +350,12 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   // `unanswered`: the user spoke and the model has not said or done anything since. A turn that ends now is an older one.
   let unanswered = false;
   const notes = [];
+  // Asking in writing. The microphone and the voice are off then, so nobody has to call, and answers are shown whole.
+  // `letters` wait until what they interrupt has been answered. `lettered`: when the last one left.
+  let writing = Boolean(config.writing), reading = 0, lettered = -Infinity;
+  const letters = [];
+  // The ways the user wrote down, and those that the instructions of this conversation began with.
+  let ways = waysOf(config.ways), given = ways;
   const limits = requestLimits(kind => { limited(kind); cue('asking'); });
   // Called by name. While it is asleep the sound still goes to the service, but nothing that comes back is done or heard.
   // A task without a voice has nobody who could call.
@@ -369,7 +382,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (!byName || asleep || ended) return;
     dozing = setTimeout(() => {
       // In the middle of something, or while it is the user's turn, the time does not run.
-      if (running || queue.length || held || hidden || lesson || asking || speaking()) stir();
+      if (running || queue.length || held || hidden || lesson || asking || writing || speaking()) stir();
       // Talk that the model still thinks about may be a request, and so may a sentence that is not over yet, whose
       // words only come at its end. But talk alone never keeps it awake.
       else {
@@ -475,9 +488,9 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     connected = false;
     deadline();
     // A saved conversation keeps the instructions it began with. It was told about a change.
-    if (!handle) taught = teach;
+    if (!handle) { taught = teach; given = ways; }
     early = [];
-    send(setupMessage({...config, model, teach:taught, byName}, {handle, fallback}));
+    send(setupMessage({...config, model, teach:taught, byName, ways:given}, {handle, fallback}));
   }
   /** The user or the service stopped what is running. A step that still waits on the phone must not press later. */
   function halt() {
@@ -521,10 +534,54 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   function tell(text) {
     // The user pressed or touched something, and what the model says about it has to be heard.
     if (text) { notes.push(text); wake(); }
-    if (ended || !started || !connected || held || running || queue.length || !notes.length) return;
-    policy.fresh();
-    expect();
-    send({realtimeInput:{text:notes.splice(0).join('\n')}});
+    if (ended || !started || !connected || held || running || queue.length) return;
+    if (notes.length) {
+      policy.fresh();
+      expect();
+      send({realtimeInput:{text:notes.splice(0).join('\n')}});
+    }
+    if (letters.length && !reading) void post();
+  }
+  /** The user asks in writing from now on, or speaks again. */
+  function write(value) {
+    if (ended) return;
+    writing = value;
+    stir();
+    drowse();
+  }
+  /** Something the user wrote. It is the same as words that were heard: what was going on stops, and a new request begins. */
+  function read(text) {
+    // Only the app itself may speak as the app.
+    const letter = typeof text === 'string' ? text.replace(/\[\s*앱\s*\]/g, '앱').trim().slice(0, 8192) : '';
+    if (ended || !letter) return;
+    wake();
+    stir();
+    limits.words();
+    clearTimeout(mute);
+    prodded = asking = quitting = owed = chased = talked = false;
+    unanswered = true;
+    caption = '';
+    policy.reset();
+    policy.heard();
+    if (lesson) lesson.talk = now();
+    letters.push(letter);
+    for (const group of [running, ...queue]) for (const call of group?.calls ?? []) call.stopped = call.rewritten = true;
+    if (running) halt();
+    busy(true);
+    tell();
+  }
+  /** The picture leaves before the words about it, because the screen may have changed while they were written. */
+  async function post() {
+    reading++;
+    await look(0);
+    reading--;
+    if (ended || !letters.length) return;
+    // Something came between, and tell() is called again after it.
+    if (!connected || held || running || queue.length) return;
+    unanswered = true;
+    busy(true);
+    lettered = now();
+    send({realtimeInput:{text:letters.splice(0).join('\n')}});
   }
   /** Android turned learning mode on or off. */
   function learn(value) {
@@ -607,7 +664,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     stir();
     busy(false);
     forgetLesson();
-    notes.length = 0;
+    notes.length = letters.length = 0;
     caption = '';
     policy.reset();
     for (const group of [running, ...queue]) for (const call of group?.calls ?? []) call.stopped = call.quit = true;
@@ -649,7 +706,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     // What the user said is gone with the old model, and they are told so.
     busy(false);
     queue.length = 0;
-    notes.length = 0;
+    notes.length = letters.length = 0;
     forgetLesson();
     if (running) {
       running.dropped = true;
@@ -776,6 +833,12 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     }
     if (teach && !LEARNING.has(call.name)) return {error:TEACHING, code:'teaching'};
     if (call.name === 'point_to') return show(call);
+    if (call.name === 'change_ways') {
+      const plan = wayPlan(call.args, ways);
+      const {code, ways:next} = await direct('ways_change', plan);
+      if (code === 'ok') ways = waysOf(next);
+      return wayAnswer(code, ways);
+    }
     const command = directCommand(call.name);
     if (command) {
       const answer = directAnswer(command, await direct(call.name, directArguments(call.name, call.args)));
@@ -833,6 +896,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
           answer = end ? {error:'Session is ending.', code:'stopped'}
             : call.quit ? {error:QUIT, code:'stopped'}
             : call.learning ? {error:TEACHING, code:'teaching'}
+            : call.rewritten ? {error:REWRITTEN, code:'stopped'}
             : call.paused ? {code:'paused'}
             : limits.allows(call.name) ? await run(call, moved) : {error:LIMIT_ANSWER[limits.kind], code:'limit'};
         }
@@ -844,6 +908,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
         if (held) await rest();
         if (call.learning && answer.error) answer = {...answer, error:TEACHING, code:'teaching'};
         if (call.quit) answer = {...answer, ...(answer.error ? {error:QUIT, code:'stopped'} : {note:QUIT})};
+        else if (call.rewritten) answer = answer.error ? {...answer, error:REWRITTEN, code:'stopped'} : answer;
         else if (call.paused && !answer.end && !ended && group.link === link) {
           // The user may have done something by hand meanwhile, so the model gets a new picture first.
           frames.length = 0;
@@ -903,6 +968,7 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
     if (policy.holding || !caption.trim()) return;
     if (!complete && now() - captionAt < 400) return;
     captionAt = now();
+    if (writing) return answer(caption.replace(/\s+/g, ' ').trim().slice(0, ANSWER_MAX), Boolean(complete) && asks(caption));
     return announce(captionTail(caption));
   }
   /** Everything that is said passes here first. */
@@ -1018,7 +1084,9 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
       clearTimeout(mute);
       unanswered = false;
       if (toolCall.functionCalls.some(f => f?.name !== 'task_done')) expect(); else busy(false);
-      queue.push({link, calls:toolCall.functionCalls.map(({id, name, args}) => ({id, name, args, paused, quit:quitting}))});
+      // Asked for before the model could read what the user wrote. Without this one more press could follow a written 그만.
+      const rewritten = letters.length > 0 || now() - lettered < CROSSED_MS;
+      queue.push({link, calls:toolCall.functionCalls.map(({id, name, args}) => ({id, name, args, paused, quit:quitting, rewritten:rewritten && name !== 'task_done'}))});
       if (policy.acting(toolCall.functionCalls.every(f => f?.name === 'task_done')) === 'dropped') caption = '';
       void drain();
     }
@@ -1031,5 +1099,5 @@ export function geminiSession({config, task = '', send, ready, close, commands, 
   function decline() { declined = true; }
   function secret() { secretive = true; }
 
-  return {open, closed, receive, frame, decline, stop, hold, quit, shut, secret, learn, did, wake, get active() { return started && !ended; }};
+  return {open, closed, receive, frame, decline, stop, hold, quit, shut, secret, learn, did, wake, write, read, get active() { return started && !ended; }};
 }

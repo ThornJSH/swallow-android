@@ -86,6 +86,11 @@ class GeminiKey(context: Context) {
             .putStringSet("shield_off", if (!value && usual) off + app else off).apply()
     }
 
+    /** The user's own lines about how they like things done. They go to the model at every start, and nowhere else. */
+    var ways: List<String>
+        get() = inc.`fun`.joyride.skydive.Ways.read(store.getString("ways", null))
+        set(value) = store.edit().putString("ways", inc.`fun`.joyride.skydive.Ways.write(value)).apply()
+
     /** Listen only after somebody called "제비야" or pressed the swallow. Read once, at the start of a session. */
     var byName: Boolean
         get() = store.getBoolean("by_name", true)

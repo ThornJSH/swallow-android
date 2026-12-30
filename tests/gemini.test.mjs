@@ -1062,7 +1062,7 @@ test('in learning mode the instructions teach, and nothing that touches the phon
   await p.begin();
   assert.match(p.sent[0].setup.systemInstruction.parts[0].text, /지금은 배우기 모드입니다/);
   const all = p.sent[0].setup.tools[0].functionDeclarations.map(f => f.name);
-  const harmless = ['point_to','start_learning','look','wait','show_message','draw_on_screen','clear_drawings','task_done','end_session'];
+  const harmless = ['point_to','change_ways','start_learning','look','wait','show_message','draw_on_screen','clear_drawings','task_done','end_session'];
   let n = 0;
   for (const name of all.filter(name => !harmless.includes(name))) {
     await p.tool({id:'x' + ++n, name, args:{x:5, y:5, text:'확인', on:true, app_name:'설정', steps:[{action:'tap', text:'확인'}, {action:'back'}]}});

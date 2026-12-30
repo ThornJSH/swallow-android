@@ -25,11 +25,13 @@ import kotlin.math.roundToInt
 
 /** What the small menu of the swallow can offer. */
 internal enum class MenuChoice(val words: Int, val icon: Int) {
+    WRITE(R.string.menu_write, R.drawable.menu_write),
     STOP(R.string.menu_stop, R.drawable.menu_stop),
     PAUSE(R.string.menu_pause, R.drawable.menu_pause),
     RESUME(R.string.menu_resume, R.drawable.menu_resume),
     MUTE(R.string.mute_microphone, R.drawable.menu_mic_off),
     UNMUTE(R.string.unmute_microphone, R.drawable.menu_mic),
+    TALK(R.string.write_talk, R.drawable.menu_mic),
     ERASE(R.string.menu_erase, R.drawable.menu_erase),
     SHOW(R.string.menu_show, R.drawable.menu_show),
     TEACH(R.string.menu_teach, R.drawable.menu_teach),
@@ -38,13 +40,15 @@ internal enum class MenuChoice(val words: Int, val icon: Int) {
 
     companion object {
         /** Only what makes sense now. `muted` is null when the session has no microphone. `shut` is true while the
-         * screen holds something private, and `mayShow` when the user wants to decide about that. */
+         * screen holds something private, and `mayShow` when the user wants to decide about that. `writing` is null where
+         * nobody can write, and true when the user wrote last, so that the microphone and the voice are off. */
         fun now(connected: Boolean, paused: Boolean, acting: Boolean, muted: Boolean?, drawn: Boolean, shut: Boolean = false, mayShow: Boolean = false,
-            teaching: Boolean? = null) =
+            teaching: Boolean? = null, writing: Boolean? = null) =
             if (paused) listOf(RESUME, END) else if (shut) (if (mayShow) listOf(SHOW, END) else listOf(END)) else buildList {
+                if (connected && writing != null) add(WRITE)
                 if (connected && acting) add(STOP)
                 if (connected) add(PAUSE)
-                if (muted != null) add(if (muted) UNMUTE else MUTE)
+                if (muted != null) add(if (connected && writing == true) TALK else if (muted) UNMUTE else MUTE)
                 if (drawn) add(ERASE)
                 if (connected && teaching != null) add(if (teaching) HELP else TEACH)
                 add(END)
@@ -91,7 +95,7 @@ internal class SkydiveMenu(private val ax: SkydiveWindows, private val carry: (F
     private var hidden: RectF? = null
     /** The user touched something else. Android tells only that, not where. */
     var elsewhere: () -> Unit = {}
-    /** Asked before the menu opens. True when the press only called the swallow. */
+    /** Asked before the menu opens. True when the press only called the swallow, or opened the box to write in. */
     var called: () -> Boolean = { false }
     private var closed = false
     private var closedAt = 0L
@@ -246,7 +250,8 @@ internal class SkydiveMenu(private val ax: SkydiveWindows, private val carry: (F
         cornerRadius = dp(radius).toFloat()
     }
 
-    private fun show() {
+    fun show() {
+        if (open) return
         val body = box ?: return
         val (note, choices) = offer()
         val view = LinearLayout(ax).apply {

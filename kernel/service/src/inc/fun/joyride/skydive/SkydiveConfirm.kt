@@ -48,7 +48,8 @@ internal class SkydiveConfirm(private val ax: SkydiveWindows, private val leaves
     fun ask(label: String, done: (Boolean) -> Unit) = ask(ax.getString(R.string.confirm_title, label.replace('\n', ' ').take(40)),
         ax.getString(R.string.confirm_detail), R.string.confirm_yes, done)
 
-    fun ask(question: String, detail: String, yes: Int, done: (Boolean) -> Unit) {
+    fun ask(question: String, detail: String, yes: Int, done: (Boolean) -> Unit) = ask(question, detail, yes, R.string.confirm_no, done)
+    fun ask(question: String, detail: String, yes: Int, no: Int, done: (Boolean) -> Unit) {
         if (open) return done(false)
         val view = LinearLayout(ax).apply {
             orientation = LinearLayout.VERTICAL
@@ -69,7 +70,7 @@ internal class SkydiveConfirm(private val ax: SkydiveWindows, private val leaves
             })
             addView(LinearLayout(ax).apply {
                 fun cell(margin: Int) = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = margin }
-                addView(button(R.string.confirm_no, 0xff3a3a44.toInt(), Color.WHITE, false), cell(0))
+                addView(button(no, 0xff3a3a44.toInt(), Color.WHITE, false), cell(0))
                 addView(button(yes, Color.WHITE, Color.BLACK, true), cell(dp(12)))
             })
         }

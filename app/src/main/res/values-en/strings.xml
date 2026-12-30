@@ -78,9 +78,9 @@
     <string name="call_heard">Yes, I am listening.</string>
     <string name="pause_while_speaking">Mute microphone while AI speaks</string>
     <string name="need_browser">A web browser is required.</string>
-    <string name="need_microphone">Allow microphone access to start a voice session.</string>
+    <string name="need_microphone">Allow microphone access to start a voice session. To go without it, press Start in writing.</string>
     <string name="privacy_title">Privacy and safety</string>
-    <string name="privacy_text">• From Start to Stop, pictures of your screen (about one per second) and microphone audio are sent to the Google Gemini API. That includes what is said before you call “Jebi-ya”. This app stores neither.\n\n• Content sent with a free tier key is used to improve Google\'s products and may be reviewed by people. Google says not to send sensitive, confidential or personal information to its free services. It says content from a project with billing is not used to improve its products.\n\n• Don\'t use it on member lists, counseling records, messages or banking screens. Names and text in notifications are sent too.\n\n• The phone asks you again before pressing a button that looks like it sends, pays or deletes. It may not recognize picture buttons without text, so keep an eye on the screen.\n\n• Pictures, sound and control stop in bank, card and investment apps, where account, card or ID numbers show, and while you enter a password. Some things can be missed, such as numbers inside images. Choose the apps and what to do under More → Private information. Pictures and control also stop on permission windows.\n\n• Touching the screen is meant to stop the current action. To end for certain, tap the notification or tap Stop in the app.</string>
+    <string name="privacy_text">• From Start to Stop, pictures of your screen (about one per second) and microphone audio are sent to the Google Gemini API. That includes what is said before you call “Jebi-ya”. Requests you write are sent too, and the lines under My ways go with every start. While you use writing no sound is sent, and while the text field is open no pictures either. This app stores neither pictures nor sound.\n\n• Content sent with a free tier key is used to improve Google\'s products and may be reviewed by people. Google says not to send sensitive, confidential or personal information to its free services. It says content from a project with billing is not used to improve its products.\n\n• Don\'t use it on member lists, counseling records, messages or banking screens. Names and text in notifications are sent too.\n\n• The phone asks you again before pressing a button that looks like it sends, pays or deletes. It may not recognize picture buttons without text, so keep an eye on the screen.\n\n• Pictures, sound and control stop in bank, card and investment apps, where account, card or ID numbers show, and while you enter a password. Some things can be missed, such as numbers inside images. Choose the apps and what to do under More → Private information. Pictures and control also stop on permission windows.\n\n• Touching the screen is meant to stop the current action. To end for certain, tap the notification or tap Stop in the app.</string>
 
     <string name="widget_name">Start SWallow</string>
     <string name="widget_description">Start controlling your phone by voice.</string>
@@ -109,7 +109,7 @@
     <string name="confirm_yes">Press</string>
     <string name="confirm_no">Cancel</string>
     <string name="pill_timeout">Ended after %1$d minutes</string>
-    <string name="end_quiet">Ended after %1$s without a word</string>
+    <string name="end_quiet">Ended after %1$s without a request</string>
     <string name="model_switched">You reached a usage limit. Now using %1$s.</string>
     <string name="model_switched_again">You reached a usage limit. Now using %1$s. It can\'t see the earlier conversation, so check the screen and say it again.</string>
     <string name="end_spent">Every available model has reached its limit. Start again later, or check your limits in AI Studio.</string>
@@ -132,7 +132,7 @@
     <string name="quiet_five">5 minutes</string>
     <string name="quiet_off">Off</string>
     <string name="total_minutes">%1$d minutes</string>
-    <string name="limit_actions">I stop after 30 actions for one request. Tell me if I should go on.</string>
+    <string name="limit_actions">I stop after 30 actions for one request. Let me know if I should go on.</string>
     <string name="limit_failures">It failed three times in a row, so I stopped. Tell me what to do.</string>
     <string name="end_loop">Ended because it kept repeating the same thing. Please start again.</string>
     <string name="log_title">Activity log</string>
@@ -251,11 +251,11 @@
     <string name="session_paused">Paused</string>
     <string name="paused_now">Paused. No screen or sound is sent. Press the swallow to resume.</string>
     <string name="resumed_now">Resumed.</string>
-    <string name="stopped_now">Stopped. Say what to do next.</string>
+    <string name="stopped_now">Stopped. Let me know what to do next.</string>
     <string name="muted_now">Microphone off. Press the swallow to turn it on again.</string>
     <string name="unmuted_now">Microphone on.</string>
     <string name="slow_wait">One moment, please. I am working on it.</string>
-    <string name="slow_again">There is no answer yet. Please say it again.</string>
+    <string name="slow_again">There is no answer yet. Please ask once more.</string>
     <string name="usage_title">Usage</string>
     <string name="usage_today">[Today]</string>
     <string name="usage_time">Time used: %1$s</string>
@@ -314,7 +314,7 @@
     <string name="version">Version %1$s</string>
     <string name="mode_help">Do it for me</string>
     <string name="mode_teach">Learn</string>
-    <string name="mode_help_note">Ask out loud, and the swallow presses for you.</string>
+    <string name="mode_help_note">Ask out loud or in writing, and the swallow presses for you.</string>
     <string name="mode_teach_note">The swallow shows where to press, and you learn by pressing.</string>
     <string name="menu_teach">Learning mode</string>
     <string name="menu_help">Do it for me</string>
@@ -341,4 +341,50 @@
     <string name="log_result_other">another place</string>
     <string name="log_result_beside">missed</string>
     <string name="log_result_scrolled">moved the page</string>
+    <!-- My ways -->
+    <string name="ways_title">My ways</string>
+    <string name="ways_note">Write down how you always want things done, and the swallow follows it. These lines go to Google with every start. Leave out passwords and other people\'s details.\n\nWhatever you write, you are still asked before anything is sent, paid or deleted.</string>
+    <string name="ways_new">+ Add a line</string>
+    <string name="ways_add_title">Add a line</string>
+    <string name="ways_edit_title">Change it</string>
+    <string name="ways_example">For example: Use KakaoMap for directions</string>
+    <string name="ways_save">Save</string>
+    <string name="ways_delete">Delete</string>
+    <string name="ways_saved">Counts from the next start.</string>
+    <string name="ways_private">Not saved, because it holds what looks like an account, card or ID number.</string>
+    <string name="ways_same">That line is there already.</string>
+    <string name="ways_empty">There is nothing to save.</string>
+    <string name="ways_full">20 lines are the most. Delete one first.</string>
+    <string name="way_add">Keep this as one of your ways?</string>
+    <string name="way_change">Change your way to this?</string>
+    <string name="way_remove">Delete this way?</string>
+    <string name="way_detail">I will always do it like this.</string>
+    <string name="way_add_yes">Keep</string>
+    <string name="way_change_yes">Change</string>
+    <string name="way_remove_yes">Delete</string>
+    <string name="way_no">Never mind</string>
+    <string name="log_change_ways">My ways</string>
+    <string name="log_result_full">no room left</string>
+    <string name="log_result_same">was there already</string>
+
+    <!-- Asking in writing -->
+    <string name="start_writing">Start in writing</string>
+    <string name="menu_write">Write a request</string>
+    <string name="write_talk">Speak instead</string>
+    <string name="write_stop">Stop</string>
+    <string name="write_menu">Menu</string>
+    <string name="write_send">Send</string>
+    <string name="write_close">Close</string>
+    <string name="write_hint">What should I do?</string>
+    <string name="write_first">While you write, the microphone and my voice are off.</string>
+    <string name="write_reply">Press me to write your answer.</string>
+    <string name="write_empty">There is nothing to send.</string>
+    <string name="write_private">Not sent, because it holds what looks like an account, card or ID number. Take the number out and send it again.</string>
+    <string name="write_no_keyboard">If there is no keyboard, tap the text field once.</string>
+    <string name="write_failed">I could not open the text field. Please ask out loud.</string>
+    <string name="writing_ready">You can write your requests</string>
+    <string name="log_wrote">Written request</string>
+    <string name="log_write_on">Began to write</string>
+    <string name="log_write_off">Back to speaking</string>
+    <string name="log_write_keyboard">Keyboard for writing</string>
 </resources>

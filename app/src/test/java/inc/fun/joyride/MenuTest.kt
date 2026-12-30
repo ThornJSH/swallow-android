@@ -20,6 +20,13 @@ class MenuTest {
         assertEquals(listOf(PAUSE, MUTE, TEACH, END), MenuChoice.now(true, false, false, false, false, teaching = false))
         assertEquals(listOf(STOP, PAUSE, MUTE, HELP, END), MenuChoice.now(true, false, true, false, false, teaching = true))
         assertEquals(listOf(RESUME, END), MenuChoice.now(true, true, false, false, false, teaching = true))
+        // Writing is offered once there is somebody to read it, and speaking to whoever wrote and has a microphone.
+        assertEquals(listOf(WRITE, STOP, PAUSE, MUTE, TEACH, END), MenuChoice.now(true, false, true, false, false, teaching = false, writing = false))
+        assertEquals(listOf(WRITE, PAUSE, TALK, TEACH, END), MenuChoice.now(true, false, false, true, false, teaching = false, writing = true))
+        assertEquals(listOf(WRITE, PAUSE, TEACH, END), MenuChoice.now(true, false, false, null, false, teaching = false, writing = true))
+        assertEquals(listOf(UNMUTE, END), MenuChoice.now(false, false, false, true, false, writing = true))
+        assertEquals(listOf(RESUME, END), MenuChoice.now(true, true, false, false, false, writing = true))
+        assertEquals(listOf(END), MenuChoice.now(true, false, false, false, false, shut = true, writing = true))
     }
 
     @Test fun theMenuStaysWholeOnTheScreen() {

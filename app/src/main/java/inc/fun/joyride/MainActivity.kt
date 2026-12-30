@@ -30,6 +30,7 @@ import inc.`fun`.joyride.art.*
 import inc.`fun`.joyride.skydive.ActionLog
 import inc.`fun`.joyride.skydive.SkydiveForeground
 import inc.`fun`.joyride.skydive.UsageLog
+import inc.`fun`.joyride.skydive.Ways
 import inc.`fun`.joyride.skydive.UsageWords
 import inc.`fun`.joyride.skydive.SkydiveWindows
 import kotlinx.coroutines.*
@@ -61,6 +62,8 @@ class MainActivity : ComponentActivity() {
     private var widgetStart = false
     private var offerWidget = false
     private var pendingStart = false
+    /** The start that is under way needs no microphone. */
+    private var pendingWriting = false
     private var popup: PopupMenu? = null
     private var dialog: AlertDialog? = null
 
@@ -82,6 +85,7 @@ class MainActivity : ComponentActivity() {
         setContentView(container)
         accessStep = state?.getString("accessStep")?.let(AccessStep::valueOf) ?: AccessStep.INTRO
         pendingStart = state?.getBoolean("pendingStart") == true
+        pendingWriting = state?.getBoolean("pendingWriting") == true
         controlsWait.deadline = state?.getLong("controlsDeadline") ?: 0L
         keyProblem = state?.getString("keyProblem").orEmpty()
         changingKey = state?.getBoolean("changingKey") == true
@@ -105,6 +109,7 @@ class MainActivity : ComponentActivity() {
         out.putBoolean("changingKey", changingKey)
         out.putBoolean("widgetStart", widgetStart)
         out.putBoolean("pendingStart", pendingStart)
+        out.putBoolean("pendingWriting", pendingWriting)
         out.putLong("controlsDeadline", controlsWait.deadline)
     }
 
@@ -125,7 +130,7 @@ class MainActivity : ComponentActivity() {
             Page.ACCESS -> SetupView(this, true, ::goBack, ::enableAccess, ::skip)
             Page.HOME -> HomeView(this, {
                 if (live) SkydiveForeground.active?.end() else startVoice()
-            }, ::options, ::showPrivacy, ::setTeaching)
+            }, ::options, ::showPrivacy, ::setTeaching) { startVoice(writing = true) }
         }
         // Keep the key page out of screenshots, recents and any screen sharing.
         if (next == Page.KEY) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -409,6 +414,52 @@ class MainActivity : ComponentActivity() {
             }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
+    private fun showWays() {
+        val note = TextView(this).apply {
+            setText(R.string.ways_note)
+            textSize = 14f
+            val d = resources.displayMetrics.density
+            setPadding((24 * d).toInt(), (20 * d).toInt(), (24 * d).toInt(), (8 * d).toInt())
+        }
+        val ways = gemini.ways
+        dialog = AlertDialog.Builder(this).setCustomTitle(note).setItems((ways + getString(R.string.ways_new)).toTypedArray()) { _, row ->
+            if (row < ways.size) editWay(ways[row], ways[row])
+            else if (ways.size < Ways.MOST) editWay(null, "")
+            else Toast.makeText(this, R.string.ways_full, Toast.LENGTH_LONG).show()
+        }.setNegativeButton(R.string.write_close, null).show()
+    }
+
+    /** `old` is the line to change, or null for a new one. */
+    private fun editWay(old: String?, text: String) {
+        val field = EditText(this).apply {
+            setHint(R.string.ways_example)
+            setText(text)
+            setSelection(this.text.length)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(Ways.LONGEST))
+            maxLines = 4
+        }
+        fun change(action: String, words: String) {
+            val (result, next) = Ways.change(gemini.ways, action, words, old.orEmpty())
+            if (result == Ways.Result.OK) gemini.ways = next
+            Toast.makeText(this, when (result) {
+                Ways.Result.OK -> R.string.ways_saved
+                Ways.Result.PRIVATE -> R.string.ways_private
+                Ways.Result.EMPTY -> R.string.ways_empty
+                Ways.Result.FULL -> R.string.ways_full
+                Ways.Result.SAME, Ways.Result.NOT_FOUND -> R.string.ways_same
+            }, Toast.LENGTH_LONG).show()
+            // What was written is not lost, only the number has to go.
+            if (result == Ways.Result.PRIVATE) editWay(old, words) else showWays()
+        }
+        dialog = AlertDialog.Builder(this).setTitle(if (old == null) R.string.ways_add_title else R.string.ways_edit_title).setView(field)
+            .setPositiveButton(R.string.ways_save) { _, _ -> change(if (old == null) "add" else "change", field.text.toString()) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> showWays() }
+            .apply { if (old != null) setNeutralButton(R.string.ways_delete) { _, _ -> change("remove", "") } }.create().apply {
+                window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+                show()
+            }
+    }
+
     private fun showUsage() {
         val log = UsageLog(this)
         val today = log.today()
@@ -504,7 +555,7 @@ class MainActivity : ComponentActivity() {
         val resumeStart = pendingStart
         pendingStart = false
         show(Page.HOME)
-        if (resumeStart) startVoice()
+        if (resumeStart) startVoice(pendingWriting)
     }
 
     private fun addWidget() {
@@ -587,6 +638,10 @@ class MainActivity : ComponentActivity() {
                 gemini.switchModels = !gemini.switchModels
                 true
             }
+        options.menu.add(R.string.ways_title).setOnMenuItemClickListener {
+            showWays()
+            true
+        }
         options.menu.add(R.string.auto_end).setOnMenuItemClickListener {
             chooseAutoEnd()
             true
@@ -636,18 +691,19 @@ class MainActivity : ComponentActivity() {
         options.show()
     }
 
-    private fun startVoice() {
+    private fun startVoice(writing: Boolean = false) {
         if (page != Page.HOME || keyProblem.isNotEmpty() || live || pendingStart) return
         offerWidget = false
         message = ""
         if (!gemini.saved) return show(Page.KEY)
         pendingStart = true
+        pendingWriting = writing
         controlsWait.begin(SystemClock.uptimeMillis())
         refresh()
     }
 
     private fun requestVoicePermissions() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+        if (!pendingWriting && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE)
         else share()
     }
@@ -680,7 +736,7 @@ class MainActivity : ComponentActivity() {
         if (result == RESULT_OK && data != null && gemini.saved && !live) {
             if (!connected) message = getString(R.string.controls_timeout)
             else startForegroundService(Intent(this, SkydiveForeground::class.java)
-                .putExtra("projection", data).putExtra("task", ""))
+                .putExtra("projection", data).putExtra("task", "").putExtra("writing", pendingWriting))
         }
         refresh()
     }

@@ -82,6 +82,8 @@ class SkydiveWindows : AccessibilityService() {
         override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
             super.onStartInput(attribute, restarting)
             val active = SkydiveForeground.active ?: return
+            // The box that the user writes in belongs to this app, and nothing may be typed there for them.
+            if (attribute.packageName == packageName) { binding = null; return }
             val window = windows.firstOrNull { it.isFocused }
             binding = if (window != null && window.isActive && attribute.packageName != null)
                 Binding(window.id, attribute.packageName) else null

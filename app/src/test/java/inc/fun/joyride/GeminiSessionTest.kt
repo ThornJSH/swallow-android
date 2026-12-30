@@ -70,6 +70,20 @@ class GeminiSessionTest {
         assertEquals(listOf(300L, 20_300L, 40_300L), sent)
     }
 
+    @Test fun whatStoodOnTheScreenDuringAPauseIsInNoPicture() {
+        val schedule = PictureSchedule()
+        schedule.pause(false, 0)
+        assertTrue(schedule.usable(0))
+        schedule.pause(true, 1000)
+        schedule.pause(true, 5000)
+        // The box went away at 5100. The last frame still shows it.
+        schedule.pause(false, 5100)
+        schedule.pause(false, 5200)
+        assertFalse(schedule.usable(5050))
+        assertFalse(schedule.usable(5300))
+        assertTrue(schedule.usable(5400))
+    }
+
     @Test fun anActionWaitsForThePictureItAskedFor() {
         val schedule = PictureSchedule()
         schedule.due(0, 1)

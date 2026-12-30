@@ -38,7 +38,7 @@ export const directCommands = [
   {name:'open_directions', opens:true, description:'Look up a destination in a map app (길 찾기).',
     parameters:{destination:str('Name or address of the place, as the user said it.'),
       travel:str('Only if the user said how.', {enum:['transit','walk','car']}),
-      app:str('Only if the user named one.', {enum:['naver','kakao','google']})}, required:['destination']},
+      app:str('Only if the user named one, now or in the ways they wrote down (사용자의 방식).', {enum:['naver','kakao','google']})}, required:['destination']},
   {name:'control_media', description:'Play or pause the music, video or radio that is already open in some app.',
     parameters:{action:str('What to do.', {enum:['play','pause']})}, required:['action']},
 ];

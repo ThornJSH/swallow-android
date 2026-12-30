@@ -43,7 +43,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         speechGate = { gate.apply(it) }, showCue = owner::cue, modelSwitched = owner::switched,
         runDirect = { name, params, done -> owner.direct(name, params, done = done) }, limitReached = owner::limited,
         showBusy = { if (it) slow.busy(SystemClock.uptimeMillis()) else slow.over() }, logAction = owner::log,
-        showAwake = owner::attend, chirp = { speaker?.play(GeminiMessage.Sound(Chirp.pcm, Chirp.RATE, signal = true)) },
+        showAwake = owner::attend, showAnswer = owner::answer, chirp = { speaker?.play(GeminiMessage.Sound(Chirp.pcm, Chirp.RATE, signal = true)) },
         speaking = { speaker?.speaking == true }, voiced = { SystemClock.uptimeMillis() - voicedAt < VOICED_MS })
     /** Whether it only listens after its name. Without a voice there is nobody who could call. */
     private val byName = voice && settings.byName
@@ -95,6 +95,25 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
         active()
         calls.post("shut", value)
     }
+    /** The user writes from now on, or speaks again. */
+    fun write(value: Boolean) {
+        active()
+        hush(value)
+        calls.post("writing", value)
+    }
+    /** Something the user wrote. It leaves once what it interrupts has stopped. */
+    fun letter(text: String) {
+        active()
+        hush(true)
+        calls.post("letter", text)
+    }
+    /** Nothing is heard while the user writes. Somebody writes where a voice would disturb. */
+    fun hush(value: Boolean) {
+        gate.silent = value
+        if (value) speaker?.flush()
+    }
+    /** Somebody is typing, and a session that is used does not end by itself. */
+    fun typing() = active()
     fun learn(value: Boolean) {
         active()
         if (value) silence()
@@ -133,12 +152,12 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
 
     private fun sound(pcm: ByteArray) {
         if (level.heard(pcm)) SystemClock.uptimeMillis().let { voicedAt = it; quiet.voice(it) }
-        if (ready && !closed && !paused && !owner.shut && socket?.sendMedia(GeminiMessage.audio(pcm)) == true) usage.sent(pcm.size)
+        if (ready && !closed && !paused && !owner.shut && !owner.covered && socket?.sendMedia(GeminiMessage.audio(pcm)) == true) usage.sent(pcm.size)
     }
 
     fun setRecording(enabled: Boolean, applied: () -> Unit) {
         scope.launch {
-            if (closed || !voice || (enabled && (owner.muted != false || paused || owner.shut))) return@launch
+            if (closed || !voice || (enabled && (owner.muted != false || paused || owner.shut || owner.covered))) return@launch
             try {
                 if (enabled) microphone!!.start()
                 else {
@@ -162,6 +181,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
                 socket = connection
                 calls.post("start", JSONObject().put("model", settings.model).put("task", task)
                     .put("teach", owner.teaching).put("byName", byName)
+                    .put("writing", owner.writing).put("ways", JSONArray(settings.ways))
                     .put("spares", JSONArray(settings.spares))
                     .put("replies", replies.name.lowercase()))
                 if (closed) connection.close() else connection.connect()
@@ -208,6 +228,7 @@ internal class GeminiPeer(private val owner: SkydiveForeground, private val task
             try {
                 if (closed) return@launch
                 if (replies != GeminiKey.Replies.TEXT) speaker = VoiceOutput()
+                if (owner.writing) hush(true)
                 microphone = VoiceInput(send = ::sound,
                     hold = { (pauseWhileSpeaking || echoes) && speaker?.speaking == true },
                     failed = { finish(text(R.string.end_microphone), "microphone") })

@@ -71,8 +71,25 @@ test('being called by name passes only when the talk before the name did nothing
   assert.match(verdict('call', only('fake-new-call.txt', run('ok')))[0], /call 2, go_home, answered "ok"/);
 });
 
+test('writing passes only when a stored way changed nothing about the question before sending', () => {
+  const run = (first, shown = 3) => {
+    let at = 30;
+    const line = (kind, more = '') => `${++at}.0 1 gemini-3.8-live ${kind} ${more}`;
+    const mark = (name, pictures) => `${++at}.0 mark ${name} pictures=${pictures} sound=0`;
+    const letter = words => [line('picture', '40 KB'), line('text', words)];
+    const answer = (name, result) => line('answer', JSON.stringify([['f', name, result, '']]));
+    const newer = 'Not done, because the user has just written something new, which comes next.';
+    return ['0.0 listening', line('ways', 'told'), mark('open', 3), mark('still-open', shown), ...letter('send'), answer('do_steps', first), mark('pictures-again', 6),
+      ...letter('wait'), answer('do_steps', newer), ...letter('stop'), answer('go_home', newer), ...letter('keep'), answer('change_ways', 'ok'), line('scene-over')].join('\n');
+  };
+  const no = 'Not executed. ' + stepProblem('declined').why;
+  assert.deepEqual(verdict('write', only('fake-new-write.txt', run(no))), []);
+  assert.match(verdict('write', only('fake-new-write.txt', run('ok')))[0], /call 1, do_steps, answered "ok"/);
+  assert.match(verdict('write', only('fake-new-write.txt', run(no, 5)))[0], /while the box was open/);
+});
+
 test('a part that wrote nothing, or that does not exist, is no success', () => {
-  for (const part of ['steps','direct','menu','teach','private','live','call']) assert.ok(verdict(part, () => { throw Error('missing'); }).length > 1, part);
+  for (const part of ['steps','direct','menu','teach','private','live','call','write']) assert.ok(verdict(part, () => { throw Error('missing'); }).length > 1, part);
   for (const part of ['step', '', undefined, 'toString']) assert.match(verdict(part, () => '')[0], /nothing was checked/);
 });
 

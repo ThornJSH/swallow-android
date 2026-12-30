@@ -29,6 +29,8 @@
 ## 할 수 있는 일
 
 - **부르면 듣기:** "제비야" 하고 부르면 "짹" 하고 답하고 듣습니다. 부르기 전에 들린 말에는 움직이지 않습니다. 그 말도 Google로 가는 것은 같습니다.
+- **글로 부탁하기:** 말하기 어려운 곳에서는 글로 적어 부탁합니다. 그동안 마이크와 목소리는 꺼지고, 답도 글로 나옵니다.
+- **내 방식 적어 두기:** "길 찾기는 카카오맵으로"처럼 늘 이렇게 해 달라는 것을 적어 두면 따릅니다. 무엇을 적어도 안전 규칙은 바뀌지 않습니다.
 - **대신 눌러 주기:** "유튜브에서 트로트 검색해 줘", "내일 아침 7시 반에 깨워 줘"라고 말하면 제비가 합니다.
 - **배우기:** "글자 크게 하는 법 알려 줘"라고 말하면 누를 곳을 하나씩 짚어 줍니다. 누르는 것은 사람이 하고, 배우는 동안 제비는 누르거나 입력하지 못합니다.
 - **조심할 버튼은 먼저 묻기:** 보내기, 결제, 삭제, 예약 취소처럼 보이는 버튼은 누르기 전에 화면에서 물어봅니다.
@@ -60,7 +62,8 @@
 | 0.8.3에서 처음 말한 사람의 목소리만 듣게 했지만, 만든 이의 휴대폰에서 본인 말까지 막아 0.8.5에서 뺐습니다 | |
 | 0.8.4에서 늦어지면 글로 알리고, 할 일이 남았으면 말없이 끝내지 않게 했습니다. 만든 이의 휴대폰에서 기다려 달라는 글이 나오는 것을 보았습니다 | 진짜 Gemini가 알맞게 묻는지 |
 | 0.9.0에서 "제비야" 하고 불러야 듣게 하고, 음량 낮추기 버튼으로 멈추게 했습니다. 가상 휴대폰과 가짜 Gemini로 시험했습니다 | 진짜 Gemini가 "제비야"를 잘 받아 적는지, 여러 사람이 있는 곳에서 쓸 만한지 |
-| 제비의 답은 짧은 글로도 화면에 나옵니다 | 글로 부탁하는 칸은 아직 없고, 화면을 읽어 주는 토크백과 함께 써 보지 않았습니다 |
+| 0.10.0에서 내 방식 적어 두기와 글로 부탁하기를 넣었습니다. 시험 결과는 아래 시험 기록에 있습니다 | 다른 앱 위에 뜬 글 칸에서 휴대폰 자판이 잘 열리는지, 진짜 Gemini가 내 방식을 잘 따르는지 |
+| 제비의 답은 글로도 화면에 나옵니다 | 화면을 읽어 주는 토크백과 함께 써 보지 않았습니다 |
 
 자세한 시험 결과는 [docs/시험기록.md](docs/시험기록.md)에 있습니다.
 
@@ -117,7 +120,7 @@ It follows a few general principles instead of scripts for each app: carry the r
 
 It is a modified version of [Joyride](https://github.com/fundotinc/joyride) that uses the Gemini Live API with your own key. The app has Korean and English screens; the documents are in Korean.
 
-Since 0.9.0 it waits for its name: say "jebiya" (제비야), hear a chirp, then ask. The name is found in what Gemini writes down, so speech before the name still goes to Google. So far this was tested only on an emulator with a stand-in for Gemini.
+Since 0.9.0 it waits for its name: say "jebiya" (제비야), hear a chirp, then ask. The name is found in what Gemini writes down, so speech before the name still goes to Google. So far this was tested only on an emulator with a stand-in for Gemini. Since 0.10.0 you can also write a request instead of speaking, and keep short lines about how you like things done ("use KakaoMap for directions"). Nothing written there changes the safety rules.
 
 > [!CAUTION]
 > - **No installer is distributed anywhere.** If someone sends you an APK or a link for this app, do not install it.

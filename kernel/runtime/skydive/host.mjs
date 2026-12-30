@@ -51,7 +51,7 @@ async function start({task = '', ...config}) {
       const id = ++hostSerial;
       pending.set(id, resolve);
       runDirect(id, name, JSON.stringify(args));
-    }), voice:speechGate, cue:showCue, busy:showBusy, showAwake, chirp, speaking:isSpeaking, voiced,
+    }), voice:speechGate, cue:showCue, busy:showBusy, showAwake, chirp, speaking:isSpeaking, voiced, answer:showAnswer,
   });
 }
 async function receiveNative({type, value, id}) {
@@ -78,6 +78,8 @@ async function receiveNative({type, value, id}) {
   else if (type === 'quit') session?.quit();
   else if (type === 'wake') session?.wake();
   else if (type === 'learn') session?.learn(value);
+  else if (type === 'writing') session?.write(value);
+  else if (type === 'letter') void session?.read(value);
   else if (type === 'lesson') void session?.did(value);
   else if (type === 'secret') session.secret();
   else if (type === 'shut') session?.shut(value);
