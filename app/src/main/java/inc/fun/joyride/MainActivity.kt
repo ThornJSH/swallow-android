@@ -438,6 +438,12 @@ class MainActivity : ComponentActivity() {
             filters = arrayOf(android.text.InputFilter.LengthFilter(Ways.LONGEST))
             maxLines = 4
         }
+        // In line with the title and the buttons.
+        val side = (20 * resources.displayMetrics.density).toInt()
+        val room = android.widget.FrameLayout(this).apply {
+            setPadding(side, 0, side, 0)
+            addView(field)
+        }
         fun change(action: String, words: String) {
             val (result, next) = Ways.change(gemini.ways, action, words, old.orEmpty())
             if (result == Ways.Result.OK) gemini.ways = next
@@ -451,7 +457,7 @@ class MainActivity : ComponentActivity() {
             // What was written is not lost, only the number has to go.
             if (result == Ways.Result.PRIVATE) editWay(old, words) else showWays()
         }
-        dialog = AlertDialog.Builder(this).setTitle(if (old == null) R.string.ways_add_title else R.string.ways_edit_title).setView(field)
+        dialog = AlertDialog.Builder(this).setTitle(if (old == null) R.string.ways_add_title else R.string.ways_edit_title).setView(room)
             .setPositiveButton(R.string.ways_save) { _, _ -> change(if (old == null) "add" else "change", field.text.toString()) }
             .setNegativeButton(android.R.string.cancel) { _, _ -> showWays() }
             .apply { if (old != null) setNeutralButton(R.string.ways_delete) { _, _ -> change("remove", "") } }.create().apply {

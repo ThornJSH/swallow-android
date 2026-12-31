@@ -176,6 +176,8 @@ if [ -d fake-new ]; then
     adb root > /dev/null; adb wait-for-device; adb shell "setprop persist.sys.locale ko-KR; setprop ctl.restart zygote"; sleep 20
     adb wait-for-device shell 'while [ "$(getprop init.svc.bootanim)" = running ] || ! service check package | grep -q ": found"; do sleep 2; done'; sleep 60
     adb shell 'wm dismiss-keyguard; svc power stayon true; input keyevent HOME'; sleep 10
+    # The phone was started again, and what it says about that is no crash of an app.
+    adb logcat -c; : > shots/app-log.txt
     export SETTINGS_NAME=설정
 fi
 if [ -d fake-new ] && [ "$1" = live ]; then
@@ -344,7 +346,7 @@ PY
     bird; pic menu-8-paused-menu 0; entry 1 resume; pic menu-9-resumed 0; waitlog " resumed" 20; sleep 4; mark resumed-for-4-s
     echo "== microphone"; page; bird; entry 2 mute; pic menu-10-muted 2; mark muted; sleep 6; mark still-muted; bird; pic menu-11-muted-menu 0; entry 2 unmute; sleep 5; mark unmuted
     echo "== drawing"; mark go; waitlog " drew" 20; pic menu-14-drawn 2; bird; pic menu-15-drawn-menu 1; sleep 9; bird; entry 2 erase; pic menu-16-erased 2
-    echo "== from speaking to writing and back"; mark speaking; bird; entry 4 write; there write; sleep 2; pic menu-17-first-box 0; letter hello; sleep 2; mark writing; sleep 5; mark still-writing
+    echo "== from speaking to writing and back"; mark speaking; bird; set -- $(place "Swallow menu"); [ -n "$4" ] && adb shell input tap $((($1 + $3) / 2)) $(($2 + 175)); there write; sleep 2; pic menu-17-first-box 0; letter hello; sleep 2; mark writing; sleep 5; mark still-writing
     bird; there again; sleep 2; pic menu-18-box 0; set -- $(box); [ -n "$4" ] && adb shell input tap $(($1 + 130)) $(($4 - 95)); gone talk; sleep 6; mark talks-again; bird; pic menu-19-speaks 0; adb shell input tap 540 2200; sleep 1
     echo "== end"; bird; entry 0 end; waitlog client-close 20; pic menu-12-ended 1; same "swallow after the end" "$(place "Swallow handle")" ""; kill $FAKE
     echo "== usage on the phone"; adb shell run-as $P cat no_backup/usage.txt; adb shell run-as $P cat no_backup/actions.log | cut -d' ' -f2- | grep -v sound_
