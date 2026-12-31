@@ -187,16 +187,23 @@ internal class SkydiveWrite(private val ax: SkydiveWindows, private val desk: Wr
             ax.getSystemService(InputMethodManager::class.java)?.showSoftInput(field, 0)
         }
 
-        private var looked = false
+        private var found = false
+        private var missed = false
         /** Android tells a window over the apps nothing about the keyboard, so its place is asked for. */
         fun stand() {
             val screen = wm.maximumWindowMetrics.bounds
             val bars = wm.maximumWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             val keys = keyboardTop()
-            if (!looked && (keys != null || SystemClock.uptimeMillis() - began > KEYBOARD_MS)) {
-                looked = true
-                desk.keyboard(keys != null)
-                if (keys == null) tell(ax.getString(R.string.write_no_keyboard))
+            val missing = ax.getString(R.string.write_no_keyboard)
+            if (keys != null && !found) {
+                found = true
+                desk.keyboard(true)
+                // It came late, as it does on a slow phone.
+                if (missed && note.text.toString() == missing) tell(null)
+            } else if (!found && !missed && SystemClock.uptimeMillis() - began > KEYBOARD_MS) {
+                missed = true
+                desk.keyboard(false)
+                tell(missing)
             }
             val gap = dp(6)
             val floor = WritePlace.floor(screen.height(), screen.height() - bars.bottom, keys)
